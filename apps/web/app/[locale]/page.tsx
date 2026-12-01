@@ -29,6 +29,15 @@ export default async function HomePage() {
           <Link className="btn home-text-cta" href="/login">
             {t("textCta")}
           </Link>
+          <video
+            controls
+            preload="metadata"
+            playsInline
+            aria-label="Agent KBase demo video"
+            style={{ width: "100%", maxWidth: 720, marginTop: 32, borderRadius: 8 }}
+          >
+            <source src="/1-agentkbase-demo-v2-ab4c0452.mp4" type="video/mp4" />
+          </video>
         </div>
       </section>
     </div>
