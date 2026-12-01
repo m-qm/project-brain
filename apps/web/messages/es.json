@@ -33,8 +33,8 @@
     "home": "Inicio"
   },
   "meta": {
-    "homeTitle": "Agent KBase · Escríbele por Telegram",
-    "homeDescription": "Un asistente de empresa al que escribes por Telegram. Estamos en beta, con los primeros clientes. El montaje se cotiza.",
+    "homeTitle": "Agent KBase · La base de conocimiento que leen tus agentes de IA",
+    "homeDescription": "Base de conocimiento de código abierto para agentes de IA: markdown plano en tu propio git, validada antes de que los agentes la lean, con una CLI y un MCP de solo lectura.",
     "companyTitle": "Notas, artículo y post · Agent KBase",
     "companyDescription": "Montamos las notas de tu negocio y los borradores del artículo y de LinkedIn. Tú das el sí. El precio del montaje se cotiza.",
     "learnTitle": "Guías · Agent KBase",
@@ -51,9 +51,9 @@
   },
   "home": {
     "badge": "",
-    "title": "Agent KBase es un asistente de empresa al que escribes por Telegram.",
-    "interface": "Estamos en beta, con los primeros clientes.",
-    "examples": "Con tu web construimos la base de conocimiento de tu empresa. Estamos en beta, con los primeros clientes.",
+    "title": "La base de conocimiento que leen tus agentes de IA antes de hablar por ti.",
+    "interface": "Markdown plano en tu propio git. Lo que no está confirmado queda marcado [CONFIRM], y el agente pregunta a una persona en vez de adivinar.",
+    "examples": "Código abierto (MIT), con una CLI y un MCP de solo lectura para agentes.",
     "textCta": "Escribe a Agent KBase",
     "pricingNote": "Gratis. El montaje se cotiza.",
     "startTitle": "Empecemos",
