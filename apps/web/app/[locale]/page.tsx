@@ -29,6 +29,17 @@ export default async function HomePage() {
           <Link className="btn home-text-cta" href="/login">
             {t("textCta")}
           </Link>
+          <video
+            className="home-demo"
+            controls
+            preload="metadata"
+            playsInline
+            poster="/media/agentkbase-demo-poster.jpg"
+            width={1280}
+            height={720}
+          >
+            <source src="/media/agentkbase-demo.mp4" type="video/mp4" />
+          </video>
         </div>
       </section>
     </div>

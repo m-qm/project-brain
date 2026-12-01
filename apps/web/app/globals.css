@@ -3818,3 +3818,5 @@ button.guide-cta:hover {
   font-size: 0.8rem;
   white-space: pre-wrap;
 }
+
+.home-demo { width: 100%; max-width: 880px; height: auto; margin-top: 32px; border-radius: 12px; }
