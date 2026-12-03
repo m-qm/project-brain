@@ -82,8 +82,10 @@ export function parseSynonymGroups(markdown: string): string[][] {
 
 export function rewriteQuery(query: string, opts: { synonyms?: string[][] } = {}): RewrittenQuery {
   const original = query.trim();
-  const all = tokenize(original);
-  const terms = [...new Set(all.filter((t) => !STOP.has(t) && t.length > 1))];
+  // Stopwords are checked on the raw word: stemming first turns "does" into "doe" and misses the list.
+  const raw = [...foldAccents(original.toLowerCase()).matchAll(/[a-z0-9]+/g)].map((m) => m[0]);
+  const all = raw.map(stem);
+  const terms = [...new Set(raw.filter((w) => !STOP.has(w) && w.length > 1).map(stem))];
   const effective = terms.length > 0 ? terms : [...new Set(all)];
   const index = buildSynonymIndex(opts.synonyms ?? []);
   const expansions: string[] = [];

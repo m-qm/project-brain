@@ -59,3 +59,13 @@ test("confidence gate: answerable queries are high, unanswerable ones route to a
   const ok = await searchBrainWithClaims(dir, "is the MCP server read only");
   assert.equal(ok.retrieval.action, "answer");
 });
+
+test("askFromDir routes a fact question with no covering claim to a person", async () => {
+  const { askFromDir } = await import("../dist/ask.js");
+  const covered = await askFromDir(dir, "Is the MCP server read only?");
+  assert.equal(covered.retrieval?.action, "answer");
+  const missing = await askFromDir(dir, "what database does it use");
+  assert.equal(missing.decision, "ask_human");
+  assert.equal(missing.retrieval?.action, "ask_human");
+  assert.ok(missing.gaps.some((g) => g.code === "low_retrieval" || g.code === "uncovered"));
+});

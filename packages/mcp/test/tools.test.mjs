@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { brainBrief, brainRead, brainValidate } from "../dist/tools.js";
+import { brainBrief, brainRead, brainSearch, brainValidate } from "../dist/tools.js";
 import { resolveBrainDir } from "../dist/resolve-root.js";
 
 const example = resolve(fileURLToPath(new URL("../../../examples/fictional-saas-brain", import.meta.url)));
@@ -97,4 +97,11 @@ test("BRAIN_DIR is used when dir is omitted", async () => {
     if (previous === undefined) delete process.env.BRAIN_DIR;
     else process.env.BRAIN_DIR = previous;
   }
+});
+
+test("brain_search reports retrieval confidence and holds an unanswerable query", async () => {
+  const hit = JSON.parse((await brainSearch({ dir: example, query: "is billing implemented" })).content[0].text);
+  assert.equal(hit.retrieval.action, "answer");
+  const miss = JSON.parse((await brainSearch({ dir: example, query: "office address in Madrid" })).content[0].text);
+  assert.equal(miss.retrieval.action, "ask_human");
 });
