@@ -1,0 +1,14 @@
+[
+  {"query": "how much does setup cost", "expect": ["brain/facts/pricing.md:5"]},
+  {"query": "cuanto cuesta la instalacion", "expect": ["brain/facts/pricing.md:5"]},
+  {"query": "precio mensual", "expect": ["brain/facts/pricing.md:6"]},
+  {"query": "can the agent post to LinkedIn right away", "expect": ["brain/facts/product.md:6"]},
+  {"query": "does anything get published without approval", "expect": ["brain/facts/product.md:5"]},
+  {"query": "is the MCP server read only", "expect": ["brain/facts/product.md:11"]},
+  {"query": "remote http transport", "expect": ["brain/facts/product.md:12"]},
+  {"query": "who is the ideal client", "expect": ["brain/facts/audience.md:5"]},
+  {"query": "which languages does the site support", "expect": ["brain/facts/audience.md:10"]},
+  {"query": "can we name a client", "expect": ["brain/facts/product.md:18"]},
+  {"query": "refund policy", "expect": ["brain/facts/pricing.md:11"]},
+  {"query": "when is the launch", "expect": ["brain/open-questions.md:3"]}
+]
