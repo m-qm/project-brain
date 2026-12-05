@@ -56,6 +56,20 @@ brain setup ./my-app -n "My Product" --url https://yoursite.com
 
 Import skills from [SkillTree](https://skilltree.ai) or Cursor skills. Same pack from CLI or web wizard.
 
+## Spec Kit (Cursor)
+
+[GitHub Spec Kit](https://github.com/github/spec-kit) gives the agent a spec, plan, tasks process. Agent KBase gives it the facts. To connect them:
+
+```bash
+brain setup ./my-app -n "My Product" -d "One line mission"
+cd my-app
+specify init --here --integration cursor-agent
+brain speckit            # prints a /speckit-constitution prompt built from brain/
+brain speckit --write    # or writes brain/speckit-constitution-prompt.md
+```
+
+Paste the prompt in the Cursor chat, review `.specify/memory/constitution.md`, and commit it. The prompt links to `brain/` and does not copy facts. Only Cursor is supported for now.
+
 ## Develop from source
 
 Run from the **repository root** (`project-brain/`), not from `packages/cli`.
