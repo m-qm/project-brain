@@ -1,4 +1,4 @@
-import { sendWaitlistEmail, type WaitlistPayload } from "../../../lib/waitlist-notify";
+import { sendWaitlistEmail, waitlistResendKey, type WaitlistPayload } from "../../../lib/waitlist-notify";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     at: new Date().toISOString(),
   };
 
-  if (!process.env.RESEND_API_KEY?.trim()) {
+  if (!waitlistResendKey()) {
     return Response.json({ error: "Waitlist is not configured on this server." }, { status: 503 });
   }
 

@@ -71,14 +71,23 @@ function subscriberConfirmText(payload: WaitlistPayload): string {
   ].join("\n");
 }
 
+/** Waitlist mail prefers its own key, so the shared RESEND_API_KEY can stay as it is. */
+export function waitlistResendKey(): string | undefined {
+  return (
+    process.env.AGENTKBASE_RESEND_API_KEY?.trim() ||
+    process.env.RESEND_API_KEY?.trim() ||
+    undefined
+  );
+}
+
 export async function sendWaitlistEmail(payload: WaitlistPayload): Promise<WaitlistSendResult> {
-  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const resendKey = waitlistResendKey();
   const notifyTo = process.env.WAITLIST_NOTIFY_EMAIL?.trim() || "hello@agentkbase.com";
   const from =
     process.env.RESEND_FROM?.trim() || "Agent KBase <notifications@agentkbase.com>";
 
   if (!resendKey) {
-    return { ok: false, detail: "RESEND_API_KEY not configured" };
+    return { ok: false, detail: "Resend API key not configured" };
   }
 
   try {
