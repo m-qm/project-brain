@@ -19,6 +19,8 @@ import {
   notifyPendingDrafts,
   applyTelegramUpdate,
   buildBriefFromDir,
+  buildSpecKitPromptFromDir,
+  writeSpecKitPromptFile,
   buildClaimsIndex,
   searchBrainWithClaims,
   extractBrainFromWebsiteUrl,
@@ -516,6 +518,33 @@ program
       (value) => summarizeToolPayload(value, false),
     );
     console.log(text);
+  });
+
+program
+  .command("speckit")
+  .description("Print a /speckit-constitution prompt built from brain/ (run after `specify init`)")
+  .option("--dir <path>", "Brain root directory", ".")
+  .option("--agent <name>", "Coding agent (only cursor for now)", "cursor")
+  .option("--write", "Write brain/speckit-constitution-prompt.md instead of printing")
+  .action(async (opts: { dir: string; agent: string; write?: boolean }) => {
+    if (opts.agent !== "cursor") {
+      console.error(`Unsupported agent "${opts.agent}". Only "cursor" is supported for now.`);
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      const dir = resolve(opts.dir);
+      if (opts.write) {
+        const { path } = await writeSpecKitPromptFile(dir, "cursor");
+        console.log(`Wrote ${join(dir, path)}`);
+        console.log("Next: specify init --here --integration cursor-agent, then paste the prompt into the agent chat.");
+        return;
+      }
+      console.log(await buildSpecKitPromptFromDir(dir, "cursor"));
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
+      process.exitCode = 1;
+    }
   });
 
 program

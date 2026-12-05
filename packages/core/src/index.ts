@@ -43,6 +43,14 @@ export {
   type ClaimStatus,
 } from "./claims.js";
 export { buildBriefFromDir } from "./brief-from-dir.js";
+export {
+  buildSpecKitConstitutionPrompt,
+  buildSpecKitPromptFile,
+  buildSpecKitPromptFromDir,
+  writeSpecKitPromptFile,
+  SPECKIT_PROMPT_PATH,
+  type SpecKitAgent,
+} from "./speckit.js";
 export { validatePublicHttpUrl } from "./url-security.js";
 export {
   extractBrainFromHtml,
