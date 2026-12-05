@@ -53,6 +53,15 @@ function ownerNotifyText(payload: WaitlistPayload): string {
 }
 
 function subscriberConfirmText(payload: WaitlistPayload): string {
+  if (payload.product === "company-brain-kit") {
+    return [
+      "Thanks for joining the Company Brain Kit waitlist.",
+      "",
+      "I will email you when the kit is ready, with the early-bird price. Nothing has been charged. No need to reply.",
+      "",
+      "If you did not sign up, ignore this email.",
+    ].join("\n");
+  }
   return [
     "Thanks for joining the Agent KBase knowledge layer waitlist.",
     "",
@@ -91,7 +100,9 @@ export async function sendWaitlistEmail(payload: WaitlistPayload): Promise<Waitl
       resendKey,
       from,
       [payload.email],
-      "You're on the Agent KBase knowledge layer waitlist",
+      payload.product === "company-brain-kit"
+        ? "You're on the Company Brain Kit waitlist"
+        : "You're on the Agent KBase knowledge layer waitlist",
       subscriberConfirmText(payload),
     );
     if (confirm.ok) {
