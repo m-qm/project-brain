@@ -29,8 +29,8 @@ export function KitWaitlistForm({ source }: { source: string }) {
       setStatus("ok");
       setMessage(
         data.subscriberNotified
-          ? "You are on the list. Check your inbox for a short confirmation."
-          : "You are on the list. I will email you when the kit is ready.",
+          ? "Got it. Check your inbox for a short confirmation."
+          : "Got it. I will email you when the kit is ready.",
       );
       setEmail("");
     } catch {
