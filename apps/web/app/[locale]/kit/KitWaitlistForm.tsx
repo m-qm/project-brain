@@ -5,6 +5,7 @@ import { useState } from "react";
 
 export function KitWaitlistForm({ source }: { source: string }) {
   const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -17,7 +18,7 @@ export function KitWaitlistForm({ source }: { source: string }) {
       const res = await fetch("/api/waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, source }),
+        body: JSON.stringify({ email, source, website }),
       });
       const data = (await res.json()) as { error?: string; subscriberNotified?: boolean };
       if (!res.ok) {
@@ -41,6 +42,16 @@ export function KitWaitlistForm({ source }: { source: string }) {
 
   return (
     <form className="company-brain-form" onSubmit={onSubmit}>
+      <input
+        type="text"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        value={website}
+        onChange={(e) => setWebsite(e.target.value)}
+        style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
+      />
       <label htmlFor="kit-email" className="company-brain-form-label">
         Email for the launch update and the free checklist
       </label>

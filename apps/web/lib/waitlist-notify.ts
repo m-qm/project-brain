@@ -41,7 +41,9 @@ async function resendSend(
 
 function ownerNotifyText(payload: WaitlistPayload): string {
   return [
-    "New knowledge layer waitlist signup",
+    payload.product === "company-brain-kit"
+      ? "New Company Brain Kit waitlist signup"
+      : "New knowledge layer waitlist signup",
     "",
     `Submitter email (form field): ${payload.email}`,
     `Reply-To on this message is set to that address.`,
