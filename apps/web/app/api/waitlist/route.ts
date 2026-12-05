@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   const payload: WaitlistPayload = {
     email,
     source,
-    product: "content-ads-workers",
+    product: source.startsWith("kit") ? "company-brain-kit" : "content-ads-workers",
     at: new Date().toISOString(),
   };
 
