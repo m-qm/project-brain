@@ -41,7 +41,9 @@ async function resendSend(
 
 function ownerNotifyText(payload: WaitlistPayload): string {
   return [
-    "New knowledge layer waitlist signup",
+    payload.product === "company-brain-kit"
+      ? "New Company Brain Kit waitlist signup"
+      : "New knowledge layer waitlist signup",
     "",
     `Submitter email (form field): ${payload.email}`,
     `Reply-To on this message is set to that address.`,
@@ -53,6 +55,15 @@ function ownerNotifyText(payload: WaitlistPayload): string {
 }
 
 function subscriberConfirmText(payload: WaitlistPayload): string {
+  if (payload.product === "company-brain-kit") {
+    return [
+      "Thanks for joining the Company Brain Kit waitlist.",
+      "",
+      "I will email you when the kit is ready, with the early-bird price. Nothing has been charged. No need to reply.",
+      "",
+      "If you did not sign up, ignore this email.",
+    ].join("\n");
+  }
   return [
     "Thanks for joining the Agent KBase knowledge layer waitlist.",
     "",
@@ -62,14 +73,23 @@ function subscriberConfirmText(payload: WaitlistPayload): string {
   ].join("\n");
 }
 
+/** Waitlist mail prefers its own key, so the shared RESEND_API_KEY can stay as it is. */
+export function waitlistResendKey(): string | undefined {
+  return (
+    process.env.AGENTKBASE_RESEND_API_KEY?.trim() ||
+    process.env.RESEND_API_KEY?.trim() ||
+    undefined
+  );
+}
+
 export async function sendWaitlistEmail(payload: WaitlistPayload): Promise<WaitlistSendResult> {
-  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const resendKey = waitlistResendKey();
   const notifyTo = process.env.WAITLIST_NOTIFY_EMAIL?.trim() || "hello@agentkbase.com";
   const from =
     process.env.RESEND_FROM?.trim() || "Agent KBase <notifications@agentkbase.com>";
 
   if (!resendKey) {
-    return { ok: false, detail: "RESEND_API_KEY not configured" };
+    return { ok: false, detail: "Resend API key not configured" };
   }
 
   try {
@@ -91,7 +111,9 @@ export async function sendWaitlistEmail(payload: WaitlistPayload): Promise<Waitl
       resendKey,
       from,
       [payload.email],
-      "You're on the Agent KBase knowledge layer waitlist",
+      payload.product === "company-brain-kit"
+        ? "You're on the Company Brain Kit waitlist"
+        : "You're on the Agent KBase knowledge layer waitlist",
       subscriberConfirmText(payload),
     );
     if (confirm.ok) {
