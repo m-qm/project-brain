@@ -1,6 +1,13 @@
+/**
+ * WhatsApp plumbing that is not the agent: the number, the public chat link, the
+ * shape of a Cloud API webhook, and the lead email.
+ *
+ * The conversation itself lives in `whatsapp-chat.ts` (shared engine in
+ * `lead-chat.ts`). The old fixed five-question form is gone: it asked the same
+ * questions in the same order whatever the person said, and it forgot the
+ * thread between messages on Vercel.
+ */
 /** Digits only, country code included. Empty when the number is not usable. */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
 export function normalizeMobile(input: string): string {
   const digits = input.replace(/[^\d]/g, "");
   if (digits.length < 8 || digits.length > 15) return "";
@@ -30,32 +37,9 @@ export function whatsAppChatUrl(locale: string): string {
   return `https://wa.me/${business}?text=${text}`;
 }
 
-const WHATSAPP_KEYS = ["name", "website", "offer", "never", "email"] as const;
-const TELEGRAM_KEYS = ["name", "website", "email"] as const;
-type AnswerKey = (typeof WHATSAPP_KEYS)[number];
-
-function keysFor(channel: OnboardingChannel): readonly AnswerKey[] {
-  return channel === "telegram" ? TELEGRAM_KEYS : WHATSAPP_KEYS;
-}
-
-const QUESTIONS: Record<"en" | "es", string[]> = {
-  en: [
-    "What is your name?",
-    "What is the public address of your website?",
-    "In one line, what do you sell?",
-    "What must we never claim? A price, a client, or a deadline is enough.",
-    "What email should we use when we contact you?",
-  ],
-  es: [
-    "¿Cómo te llamas?",
-    "¿Cuál es la dirección pública de tu web?",
-    "En una línea, ¿qué vendes?",
-    "¿Qué no debemos afirmar nunca? Vale un precio, un cliente o un plazo.",
-    "¿A qué email te escribimos?",
-  ],
-};
-
 export type OnboardingChannel = "whatsapp" | "telegram";
+
+type AnswerKey = "name" | "website" | "offer" | "never" | "email";
 
 export type OnboardingSession = {
   from: string;
@@ -66,172 +50,46 @@ export type OnboardingSession = {
   channel?: OnboardingChannel;
 };
 
-export type OnboardingTurn = {
-  session: OnboardingSession;
-  reply: string;
-  finished: boolean;
-};
-
-function detectLocale(text: string): "en" | "es" {
-  return /[áéíóúñ¿¡]|hola|buenas|empez|web|vendo|llamo/i.test(text) ? "es" : "en";
-}
-
-function isOpener(text: string): boolean {
-  return (
-    /^(hi|hello|hey|hola|buenas|start|empezar|\/start)\b/i.test(text.trim()) ||
-    /this chat is the setup|este chat es el alta/i.test(text)
-  );
-}
-
-function thanks(locale: "en" | "es", channel: OnboardingChannel = "whatsapp", name = ""): string {
-  if (channel === "telegram") {
-    const who = name ? `, ${name}` : "";
-    return locale === "es"
-      ? `Gracias${who}. Ya tengo tu web y tu email.\n\nTe escribiré aquí. No tienes que hacer nada más.`
-      : `Thanks${who}. I have your site and your email.\n\nI'll write to you here. You don't need to do anything else.`;
-  }
-  return locale === "es"
-    ? "Gracias. Ya tenemos tus respuestas y este WhatsApp. Te contactamos por aquí."
-    : "Thanks. We have your answers and this WhatsApp. We will contact you here.";
-}
-
-function telegramWelcome(locale: "en" | "es"): string {
-  if (locale === "es") {
-    return "Hola!\n\nSoy Agent KBase. Estamos en beta, con los primeros clientes.\n\nAhora mismo, poco más que este chat. Con tu web construimos la base de conocimiento de tu empresa. Te escribo aquí cuando haya un sitio.\n\n¿Cómo te llamas?";
-  }
-  return "Hi!\n\nI'm Agent KBase. We're in beta, onboarding our first customers.\n\nRight now, not much beyond this chat. From your website we build your company's knowledge base. I'll text you here when a spot opens.\n\nWhat's your name?";
-}
-
-function telegramFollowUp(locale: "en" | "es", key: AnswerKey, name?: string): string {
-  if (key === "website" && name) {
-    return locale === "es" ? `Hola ${name}. ¿Cuál es tu web?` : `Hi ${name}. What's your website?`;
-  }
-  if (key === "email") {
-    return locale === "es" ? "¿A qué email te escribo?" : "What email should I use when I write to you?";
-  }
-  return locale === "es" ? "¿Cómo te llamas?" : "What's your name?";
-}
-
-/** One question at a time. The first hello does not count as an answer. */
-export function nextOnboarding(
-  session: OnboardingSession | null,
-  text: string,
-  from: string,
-  options?: { channel?: OnboardingChannel; localeHint?: "en" | "es"; profileName?: string },
-): OnboardingTurn {
-  const trimmed = text.trim();
-  const channel = options?.channel ?? session?.channel ?? "whatsapp";
-  const keys = keysFor(channel);
-  if (session?.done) {
-    return {
-      session,
-      reply: thanks(session.locale, session.channel ?? channel, session.answers.name ?? ""),
-      finished: false,
-    };
-  }
-
-  if (!session || (session.step === 0 && Object.keys(session.answers).length === 0 && isOpener(trimmed))) {
-    const locale =
-      /^hey\b|^hi\b|^hello\b/i.test(trimmed) && !/hola|buenas/i.test(trimmed)
-        ? "en"
-        : /hola|buenas|[áéíóúñ¿¡]/i.test(trimmed)
-          ? "es"
-          : (options?.localeHint ?? detectLocale(trimmed));
-    const fresh: OnboardingSession = {
-      from,
-      locale,
-      step: 0,
-      answers: {},
-      done: false,
-      channel,
-    };
-    const reply = channel === "telegram" ? telegramWelcome(locale) : QUESTIONS[locale][0];
-    return { session: fresh, reply, finished: false };
-  }
-
-  const current = session;
-  const key = keys[current.step];
-  if (key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-    const reply =
-      channel === "telegram"
-        ? current.locale === "es"
-          ? "Ese email no parece correcto. ¿A qué email te escribo?"
-          : "That email doesn't look right. What email should I use when I write to you?"
-        : current.locale === "es"
-          ? "Ese email no vale. ¿A qué email te escribimos?"
-          : "That email does not work. What email should we use when we contact you?";
-    return { session: current, reply, finished: false };
-  }
-
-  const answers = { ...current.answers, [key]: trimmed };
-  const step = current.step + 1;
-  if (step >= keys.length) {
-    const done: OnboardingSession = { ...current, answers, step, done: true, channel: current.channel ?? channel };
-    return { session: done, reply: thanks(current.locale, done.channel, answers.name ?? ""), finished: true };
-  }
-  const reply =
-    channel === "telegram" ? telegramFollowUp(current.locale, keys[step], answers.name) : QUESTIONS[current.locale][step];
-  return {
-    session: { ...current, answers, step, done: false },
-    reply,
-    finished: false,
-  };
-}
-
-export function onboardingReply(text: string): string {
-  return nextOnboarding(null, text, "").reply;
-}
-
 type GraphMessage = {
+  id?: string;
   from?: string;
   type?: string;
   text?: { body?: string };
+  button?: { text?: string };
+  interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
 };
 
-/** Pull the first inbound text out of a WhatsApp Cloud API webhook body. */
-export function inboundText(body: unknown): { from: string; text: string } | null {
+/**
+ * Every inbound text in a Cloud API webhook body, oldest first. Meta batches
+ * several messages into one delivery, and retries the whole batch when the reply
+ * is slow, so each one carries its id and is answered once.
+ */
+export function inboundMessages(body: unknown): { id: string; from: string; text: string }[] {
   const root = body as {
     entry?: { changes?: { value?: { messages?: GraphMessage[] } }[] }[];
   };
-  const message = root.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
-  const from = message?.from ?? "";
-  const text = message?.text?.body?.trim() ?? "";
-  if (!from || !text) return null;
-  return { from, text };
+  const messages = (root.entry ?? []).flatMap((entry) =>
+    (entry.changes ?? []).flatMap((change) => change.value?.messages ?? []),
+  );
+  return messages
+    .map((message) => ({
+      id: message.id ?? "",
+      from: message.from ?? "",
+      text: (
+        message.text?.body ??
+        message.button?.text ??
+        message.interactive?.button_reply?.title ??
+        message.interactive?.list_reply?.title ??
+        ""
+      ).trim(),
+    }))
+    .filter((message) => message.from && message.text);
 }
 
-function sessionFile(channel: OnboardingChannel = "whatsapp"): string {
-  const dir =
-    channel === "telegram"
-      ? process.env.TELEGRAM_ONBOARDING_DIR || "/tmp/agentkbase-telegram"
-      : process.env.WHATSAPP_ONBOARDING_DIR || "/tmp/agentkbase-whatsapp";
-  return path.join(dir, "sessions.json");
-}
-
-export async function readOnboardingSession(
-  from: string,
-  channel: OnboardingChannel = "whatsapp",
-): Promise<OnboardingSession | null> {
-  try {
-    const raw = await readFile(sessionFile(channel), "utf8");
-    const all = JSON.parse(raw) as Record<string, OnboardingSession>;
-    return all[from] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export async function writeOnboardingSession(session: OnboardingSession): Promise<void> {
-  const file = sessionFile(session.channel ?? "whatsapp");
-  await mkdir(path.dirname(file), { recursive: true });
-  let all: Record<string, OnboardingSession> = {};
-  try {
-    all = JSON.parse(await readFile(file, "utf8")) as Record<string, OnboardingSession>;
-  } catch {
-    all = {};
-  }
-  all[session.from] = session;
-  await writeFile(file, JSON.stringify(all, null, 2));
+/** First inbound text, for callers that only care about one. */
+export function inboundText(body: unknown): { from: string; text: string } | null {
+  const first = inboundMessages(body)[0];
+  return first ? { from: first.from, text: first.text } : null;
 }
 
 function leadConfirmation(session: OnboardingSession): { subject: string; text: string } {
@@ -309,7 +167,7 @@ export async function notifyOnboardingLead(
 ): Promise<{ owner: boolean; lead: boolean }> {
   const sendOwner = which.owner !== false;
   const sendLead = which.lead !== false;
-  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const resendKey = process.env.AGENTKBASE_RESEND_API_KEY?.trim() || process.env.RESEND_API_KEY?.trim();
   const notifyTo = process.env.WAITLIST_NOTIFY_EMAIL?.trim() || "hello@agentkbase.com";
   const from = process.env.RESEND_FROM?.trim() || "Agent KBase <notifications@agentkbase.com>";
   if (!resendKey) return { owner: false, lead: false };
