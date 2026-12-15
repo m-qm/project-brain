@@ -106,6 +106,14 @@ export const LEARN_DOCS: LearnDoc[] = [
     section: "Advanced",
     minutes: 20,
   },
+  {
+    slug: "15-architecture",
+    title: "How the pieces fit together",
+    description:
+      "One diagram of the repository: the wizard, the CLI, both MCP servers, and the brain in git.",
+    section: "Advanced",
+    minutes: 8,
+  },
 ];
 
 export const LEARN_GROUPS = [
@@ -133,6 +141,7 @@ export const LEARN_GROUPS = [
       "06-application-mode",
       "13-mastra",
       "advanced/eval-and-routing",
+      "15-architecture",
     ],
   },
 ] as const;
@@ -194,6 +203,11 @@ const LEARN_ES: Record<string, { title: string; description: string }> = {
   "advanced/eval-and-routing": {
     title: "Comprobar un borrador antes de enviarlo",
     description: "Cómo se revisa un borrador si trae un precio o una frase que no está en las notas.",
+  },
+  "15-architecture": {
+    title: "Cómo encajan las piezas",
+    description:
+      "Un diagrama del repositorio: el wizard, el CLI, los dos servidores MCP y el brain en git.",
   },
 };
 

@@ -1,0 +1,568 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": {
+    "mode": "auto"
+  },
+  "meta": {
+    "title": "Agent KBase: arquitectura de project-brain",
+    "locale": "es",
+    "output": ".archify/architecture-agentkbase-20261215-142800/agentkbase-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/m-qm/project-brain",
+      "provider": "github",
+      "revision": "5b0373d4803243b59d50fe652f5c3b9dcf6b3fcb"
+    },
+    "views": [
+      {
+        "id": "setup",
+        "label": "Montar un brain",
+        "focus": [
+          "owner",
+          "web",
+          "api",
+          "core",
+          "brain"
+        ],
+        "note": "Del wizard al brain/ en git"
+      },
+      {
+        "id": "editor",
+        "label": "Leer desde el editor",
+        "focus": [
+          "dev-agent",
+          "mcp-stdio",
+          "core",
+          "brain"
+        ],
+        "note": "MCP local sobre stdio"
+      },
+      {
+        "id": "remote",
+        "label": "MCP remoto",
+        "focus": [
+          "dev-agent",
+          "mcp-remote",
+          "hosted",
+          "core"
+        ],
+        "note": "Perfiles alojados, sin tocar git"
+      },
+      {
+        "id": "bots",
+        "label": "Bots de chat",
+        "focus": [
+          "owner",
+          "telegram",
+          "whatsapp",
+          "llm",
+          "snapshot"
+        ],
+        "note": "Telegram responde; WhatsApp solo pregunta"
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "owner",
+      "type": "external",
+      "label": "Dueño del negocio",
+      "sublabel": "wizard · Telegram · WhatsApp",
+      "explanation": "La persona que monta el brain y luego habla con el bot. No necesita tocar el repo: el wizard y los dos chats son la cara del producto.",
+      "pos": [
+        361,
+        48
+      ]
+    },
+    {
+      "id": "dev-agent",
+      "type": "external",
+      "label": "Agente de código",
+      "sublabel": "Cursor · Claude Code · Codex",
+      "explanation": "El agente que trabaja en el repo del cliente y consulta el brain por MCP, en local o contra el servidor remoto.",
+      "pos": [
+        645,
+        48
+      ]
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "agentkbase.com",
+      "sublabel": "Next.js 15 · wizard · EN + ES",
+      "explanation": "La web: landing, /learn, /kit y el wizard que va preguntando y armando el brain en el navegador.",
+      "sources": [
+        {
+          "path": "apps/web/app",
+          "label": "rutas"
+        },
+        {
+          "path": "apps/web/package.json",
+          "label": "Next.js 15"
+        }
+      ],
+      "pos": [
+        70,
+        206
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Rutas /api/*",
+      "sublabel": "brief · export · extract · fill-gaps",
+      "explanation": "El servidor del wizard: valida el brain, devuelve el brief, empaqueta el brain.zip, extrae campos de una web y sugiere respuestas para las preguntas abiertas.",
+      "sources": [
+        {
+          "path": "apps/web/app/api/brief/route.ts",
+          "line": 3,
+          "end_line": 13,
+          "label": "brief"
+        },
+        {
+          "path": "apps/web/app/api/export/route.ts",
+          "line": 8,
+          "end_line": 36,
+          "label": "brain.zip"
+        },
+        {
+          "path": "apps/web/app/api/extract-url/route.ts",
+          "line": 22,
+          "end_line": 27,
+          "label": "extract"
+        }
+      ],
+      "pos": [
+        420,
+        494
+      ]
+    },
+    {
+      "id": "mcp-remote",
+      "type": "backend",
+      "label": "MCP remoto",
+      "sublabel": "/mcp · clave Bearer",
+      "explanation": "Un segundo MCP, este por HTTP, para clientes que no tienen el repo en su máquina. No escribe en git: trabaja sobre perfiles alojados y devuelve el brain para exportarlo en el wizard.",
+      "sources": [
+        {
+          "path": "apps/web/app/mcp/route.ts",
+          "line": 17,
+          "end_line": 29,
+          "label": "POST /mcp"
+        },
+        {
+          "path": "apps/web/lib/mcp-auth.ts",
+          "line": 10,
+          "end_line": 21,
+          "label": "auth"
+        },
+        {
+          "path": "apps/web/lib/remote-mcp-server.ts",
+          "line": 37,
+          "end_line": 48,
+          "label": "herramientas"
+        }
+      ],
+      "pos": [
+        700,
+        206
+      ]
+    },
+    {
+      "id": "telegram",
+      "type": "backend",
+      "label": "Webhook Telegram",
+      "sublabel": "@agentkbase_bot",
+      "explanation": "El bot que ya conversa: responde solo con lo que hay en el brain, califica al lead y guarda el chat. Es el producto que quiere vender.",
+      "sources": [
+        {
+          "path": "apps/web/app/api/telegram/webhook/route.ts",
+          "line": 4,
+          "end_line": 30,
+          "label": "webhook"
+        },
+        {
+          "path": "apps/web/lib/telegram-chat.ts",
+          "line": 32,
+          "end_line": 50,
+          "label": "prompt"
+        }
+      ],
+      "pos": [
+        250,
+        362
+      ]
+    },
+    {
+      "id": "whatsapp",
+      "type": "backend",
+      "label": "Webhook WhatsApp",
+      "sublabel": "formulario de 5 campos",
+      "explanation": "Todavía no es un agente: hace cinco preguntas fijas (nombre, web, oferta, lo que nunca diría, email) y avisa al equipo. La conversación libre es el siguiente paso.",
+      "sources": [
+        {
+          "path": "apps/web/app/api/whatsapp/webhook/route.ts",
+          "line": 37,
+          "end_line": 59,
+          "label": "webhook"
+        },
+        {
+          "path": "apps/web/lib/whatsapp-onboarding.ts",
+          "line": 33,
+          "end_line": 35,
+          "label": "campos"
+        }
+      ],
+      "pos": [
+        500,
+        206
+      ]
+    },
+    {
+      "id": "hosted",
+      "type": "database",
+      "label": "Perfiles alojados",
+      "sublabel": "un JSON por perfil",
+      "explanation": "Los brains que crea el MCP remoto. Viven en el disco del servidor y en Vercel ese disco es efímero: el brain de verdad se queda cuando se exporta al repo.",
+      "sources": [
+        {
+          "path": "apps/web/lib/hosted-profiles.ts",
+          "line": 8,
+          "end_line": 24,
+          "label": "guardar"
+        }
+      ],
+      "pos": [
+        700,
+        362
+      ]
+    },
+    {
+      "id": "snapshot",
+      "type": "database",
+      "label": "Company brain",
+      "sublabel": "snapshot JSON del build",
+      "explanation": "Los facts del propio Agent KBase, metidos en el build como texto. En local se leen del repo; en Vercel, del snapshot.",
+      "sources": [
+        {
+          "path": "apps/web/lib/company-brain.ts",
+          "line": 50,
+          "end_line": 55,
+          "label": "loadCompanyBrain"
+        }
+      ],
+      "pos": [
+        250,
+        494
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "external",
+      "label": "LLM",
+      "sublabel": "Anthropic u OpenAI",
+      "explanation": "Se llama desde el servidor con la clave en variables de entorno: primero Anthropic, y si no hay clave, OpenAI.",
+      "sources": [
+        {
+          "path": "apps/web/lib/telegram-chat.ts",
+          "line": 250,
+          "end_line": 259,
+          "label": "Anthropic"
+        },
+        {
+          "path": "apps/web/lib/telegram-chat.ts",
+          "line": 282,
+          "end_line": 285,
+          "label": "OpenAI"
+        }
+      ],
+      "pos": [
+        172,
+        672
+      ]
+    },
+    {
+      "id": "cli",
+      "type": "backend",
+      "label": "brain CLI",
+      "sublabel": "@agentkbase/cli",
+      "explanation": "El binario brain: setup, init, validate, brief, extract-url, fill-gaps, queue y telegram. Corre en la máquina del usuario, sin servidor.",
+      "sources": [
+        {
+          "path": "packages/cli/src/index.ts",
+          "line": 100,
+          "end_line": 112,
+          "label": "setup"
+        },
+        {
+          "path": "packages/cli/src/index.ts",
+          "line": 543,
+          "end_line": 554,
+          "label": "brief"
+        },
+        {
+          "path": "packages/cli/src/index.ts",
+          "line": 556,
+          "end_line": 565,
+          "label": "extract-url"
+        }
+      ],
+      "pos": [
+        1020,
+        350
+      ]
+    },
+    {
+      "id": "mcp-stdio",
+      "type": "backend",
+      "label": "MCP local",
+      "sublabel": "@agentkbase/mcp · stdio",
+      "explanation": "Siete herramientas de solo lectura sobre el brain del repo: brief, validate, list, read, search, eval y open questions. No escribe nada.",
+      "sources": [
+        {
+          "path": "packages/mcp/src/index.ts",
+          "line": 36,
+          "end_line": 46,
+          "label": "brain_brief"
+        },
+        {
+          "path": "packages/mcp/src/index.ts",
+          "line": 145,
+          "end_line": 146,
+          "label": "stdio"
+        }
+      ],
+      "pos": [
+        1208,
+        350
+      ]
+    },
+    {
+      "id": "core",
+      "type": "backend",
+      "label": "@agentkbase/core",
+      "sublabel": "validate · brief · search · eval · zip",
+      "explanation": "La librería que comparten el CLI, el MCP local, el MCP remoto y la web: lee el brain, lo valida, arma el brief con tope de tokens, busca claims y extrae campos de una web.",
+      "sources": [
+        {
+          "path": "packages/core/src/index.ts",
+          "line": 3,
+          "end_line": 8,
+          "label": "pack · brief · zip"
+        },
+        {
+          "path": "packages/core/src/index.ts",
+          "line": 36,
+          "end_line": 50,
+          "label": "claims"
+        },
+        {
+          "path": "packages/core/src/index.ts",
+          "line": 53,
+          "end_line": 60,
+          "label": "extract-url"
+        }
+      ],
+      "pos": [
+        361,
+        672
+      ]
+    },
+    {
+      "id": "brain",
+      "type": "database",
+      "label": "brain/ en git",
+      "sublabel": "facts · stories · open-questions",
+      "explanation": "La fuente de verdad: markdown versionado en el repo del cliente. Lo que no está confirmado se marca [CONFIRM] y el agente pregunta en vez de inventar.",
+      "sources": [
+        {
+          "path": "brain/AGENTS.md",
+          "line": 1,
+          "end_line": 19,
+          "label": "reglas"
+        },
+        {
+          "path": "brain/facts/project.md",
+          "label": "facts"
+        }
+      ],
+      "pos": [
+        1434,
+        350
+      ]
+    },
+    {
+      "id": "site",
+      "type": "external",
+      "label": "Web pública",
+      "sublabel": "HTML que se extrae",
+      "explanation": "La web del cliente que se lee para arrancar el brain. Solo http(s) público: se rechazan localhost y rangos privados.",
+      "sources": [
+        {
+          "path": "packages/core/src/fetch-public-html.ts",
+          "line": 9,
+          "end_line": 22,
+          "label": "fetch"
+        }
+      ],
+      "pos": [
+        389,
+        800
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "agentkbase.com en Vercel",
+      "wraps": [
+        "web",
+        "api",
+        "mcp-remote",
+        "telegram",
+        "whatsapp",
+        "hosted",
+        "snapshot"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Máquina del usuario",
+      "wraps": [
+        "cli",
+        "mcp-stdio",
+        "brain"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "owner-wizard",
+      "from": "owner",
+      "to": "web",
+      "label": "abre el wizard",
+      "variant": "emphasis"
+    },
+    {
+      "id": "owner-telegram",
+      "from": "owner",
+      "to": "telegram",
+      "label": "escribe al bot"
+    },
+    {
+      "id": "owner-whatsapp",
+      "from": "owner",
+      "to": "whatsapp",
+      "label": "responde el formulario"
+    },
+    {
+      "id": "web-api",
+      "from": "web",
+      "to": "api",
+      "label": "POST /api/*"
+    },
+    {
+      "id": "api-core",
+      "from": "api",
+      "to": "core",
+      "label": "validate · brief · zip"
+    },
+    {
+      "id": "api-hosted",
+      "from": "api",
+      "to": "hosted",
+      "label": "guarda el perfil"
+    },
+    {
+      "id": "agent-remote",
+      "from": "dev-agent",
+      "to": "mcp-remote",
+      "label": "MCP por HTTPS"
+    },
+    {
+      "id": "remote-core",
+      "from": "mcp-remote",
+      "to": "core",
+      "label": "brief · eval · extract"
+    },
+    {
+      "id": "remote-hosted",
+      "from": "mcp-remote",
+      "to": "hosted",
+      "label": "carga el perfil"
+    },
+    {
+      "id": "agent-stdio",
+      "from": "dev-agent",
+      "to": "mcp-stdio",
+      "label": "MCP por stdio"
+    },
+    {
+      "id": "stdio-core",
+      "from": "mcp-stdio",
+      "to": "core",
+      "label": "7 herramientas"
+    },
+    {
+      "id": "cli-core",
+      "from": "cli",
+      "to": "core",
+      "label": "setup · validate · brief"
+    },
+    {
+      "id": "core-brain",
+      "from": "core",
+      "to": "brain",
+      "label": "lee y escribe brain/"
+    },
+    {
+      "id": "core-site",
+      "from": "core",
+      "to": "site",
+      "label": "descarga el HTML"
+    },
+    {
+      "id": "telegram-llm",
+      "from": "telegram",
+      "to": "llm",
+      "label": "prompt + respuesta"
+    },
+    {
+      "id": "telegram-snapshot",
+      "from": "telegram",
+      "to": "snapshot",
+      "label": "system prompt"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Dos puertas",
+      "items": [
+        "El wizard de agentkbase.com arma el brain en el navegador y lo exporta como brain.zip.",
+        "El CLI y el MCP local trabajan donde vive el brain: en tu repo.",
+        "El MCP remoto no toca tu git: crea perfiles alojados y te los devuelve para exportarlos."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Una sola fuente de verdad",
+      "items": [
+        "brain/ es markdown en git: facts, stories y open-questions.",
+        "Lo que falta se marca [CONFIRM] y el agente pregunta, no lo inventa.",
+        "El brief es el pack con tope de tokens que recibe el agente."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Dónde corre y qué no se guarda",
+      "items": [
+        "Web, webhooks y MCP remoto son un solo deploy de Next.js en Vercel.",
+        "CLI, MCP local y brain/ viven en la máquina del usuario.",
+        "Perfiles alojados y sesiones de chat son archivos: en Vercel el disco es efímero.",
+        "El LLM solo se llama desde el servidor; en la web pública está apagado salvo AGENTKBASE_ALLOW_SERVER_LLM."
+      ]
+    }
+  ]
+}

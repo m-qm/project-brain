@@ -3032,6 +3032,26 @@ pre.preview {
   line-height: 1.65;
 }
 
+.learn-figure {
+  margin: 1.25rem 0 1.5rem;
+}
+
+.learn-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  background: var(--bg-3);
+}
+
+.learn-figure figcaption {
+  margin-top: 0.55rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
 .learn-mental-model {
   margin: 0.5rem 0 1rem;
   padding: 1.1rem 1.15rem 1rem;

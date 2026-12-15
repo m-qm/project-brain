@@ -112,6 +112,8 @@ Then open [http://localhost:3000](http://localhost:3000) or [https://agentkbase.
 
 The guides are on [agentkbase.com/learn](https://agentkbase.com/learn). The `docs/` folder is local only and is not in this repository.
 
+How the pieces fit together: [architecture diagram](https://agentkbase-arquitectura.vercel.app), drawn from commit `5b0373d`. Page source: `apps/web/public/learn/15-architecture.md`.
+
 ## License
 
 MIT
