@@ -2,6 +2,10 @@
 
 A fictional example brain for the Agent KBase OSS repository. Billing is not implemented in v1.
 
+## Mission
+
+Help small internal teams track work in one lightweight web app.
+
 ## Ground truth
 
 Five facts in the provenance format (FACT-FORMAT.md): one bullet an agent may repeat, plus
@@ -47,15 +51,15 @@ the id, date, category, source and a verbatim quote that supports it.
   source: brain/facts/project.md
   quote: "Billing is not implemented in v1."
 
-- [CONFIRM] SSO timing is undecided; do not promise Q1 or Q2.
+- Agents must not invent user counts or revenue.
 
   id: F-0005
   date: 2026-12-15
-  category: process
-  confidence: confirm
+  category: policy
+  confidence: confirmed
   status: active
-  source: brain/open-questions.md
-  quote: "Whether SSO ships in Q1 or Q2"
+  source: brain/AGENTS.md
+  quote: "Do not invent user counts or revenue."
 
 ## Do not invent
 
