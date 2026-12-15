@@ -37,7 +37,7 @@ export async function brainValidate(args: { dir?: string }): Promise<ToolTextRes
   try {
     const root = await resolveBrainDir(args.dir);
     const result = await validateBrainDir(root);
-    return ok(JSON.stringify({ dir: root, ok: result.ok, issues: result.issues }, null, 2));
+    return ok(JSON.stringify({ dir: root, ok: result.ok, status: result.status, openQuestions: result.openQuestions, issues: result.issues }, null, 2));
   } catch (err) {
     return fail(err);
   }

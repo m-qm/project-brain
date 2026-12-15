@@ -1,6 +1,7 @@
-export type { BrainInput, PackFile, ValidationIssue, ValidationResult } from "./types.js";
+export type { BrainInput, PackFile, ValidationIssue, ValidationResult, ValidationStatus } from "./types.js";
 export { slugify } from "./slug.js";
-export { buildPackFiles } from "./pack.js";
+export { buildPackFiles, studioPackFiles, STUDIO_OPEN_QUESTIONS } from "./pack.js";
+export { missionProblem } from "./validate-disk.js";
 export { validateBrainInput, validateBrainInputStrict } from "./validate.js";
 export { buildBrief } from "./brief.js";
 export { buildZipBuffer, brainArchiveBasename } from "./zip.js";

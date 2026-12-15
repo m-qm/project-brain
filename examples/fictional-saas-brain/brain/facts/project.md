@@ -2,6 +2,10 @@
 
 A fictional example brain for the Agent KBase OSS repository.
 
+## Mission
+
+Help small internal teams track work in one lightweight web app.
+
 ## Ground truth
 
 * Web app: Next.js 15, Postgres, deployed on Vercel.
