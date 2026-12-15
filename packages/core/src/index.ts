@@ -1,6 +1,7 @@
-export type { BrainInput, PackFile, ValidationIssue, ValidationResult } from "./types.js";
+export type { BrainInput, PackFile, ValidationIssue, ValidationResult, ValidationStatus } from "./types.js";
 export { slugify } from "./slug.js";
-export { buildPackFiles } from "./pack.js";
+export { buildPackFiles, studioPackFiles, STUDIO_OPEN_QUESTIONS } from "./pack.js";
+export { missionProblem } from "./validate-disk.js";
 export { validateBrainInput, validateBrainInputStrict } from "./validate.js";
 export { buildBrief } from "./brief.js";
 export { buildZipBuffer, brainArchiveBasename } from "./zip.js";
@@ -37,6 +38,11 @@ export {
   parseClaimsFromMarkdown,
   searchBrainWithClaims,
   searchClaims,
+  searchClaimsDetailed,
+  searchClaimsLegacy,
+  MIN_COVERAGE,
+  type RetrievalConfidence,
+  type ClaimSearchDetail,
   type BrainClaim,
   type BrainSearchWithClaimsResult,
   type ClaimSearchHit,
@@ -116,3 +122,6 @@ export {
   type TelegramUpdate,
 } from "./telegram-approval.js";
 export { EMPTY_BRAIN_INPUT } from "./defaults.js";
+export { rewriteQuery, rewriteQueryWith, tokenize, parseSynonymGroups, type QueryRewriter, type RewrittenQuery } from "./query-rewrite.js";
+export { buildBm25 } from "./bm25.js";
+export { evalRetrieval, type GoldenQuery, type RetrievalMetrics } from "./retrieval-eval.js";
