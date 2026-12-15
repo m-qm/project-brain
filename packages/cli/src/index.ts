@@ -642,8 +642,8 @@ program
   .description("Print path to getting started doc")
   .action(() => {
     const localGuide = fileURLToPath(new URL("../../../docs/01-first-brain.md", import.meta.url));
-    console.log("Studio: https://agentkbase.com/learn/12-what-you-sell");
-    console.log("https://agentkbase.com/learn/01-first-brain");
+    console.log("Studio: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/12-what-you-sell.md");
+    console.log("Install: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/01-first-brain.md");
     if (existsSync(localGuide)) console.log(`Local: ${localGuide}`);
   });
 

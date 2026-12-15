@@ -1,9 +1,14 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { BrainTreeGraph } from "./BrainTreeGraph";
 
 export async function BrainStorySection() {
   const t = await getTranslations("story");
+  const locale = await getLocale();
+  // The learn routes redirect to the home page for now, so the guide link points at the file in the repo.
+  const guideHref = `https://github.com/m-qm/project-brain/blob/main/apps/web/public${
+    locale === "es" ? "/es" : ""
+  }/learn/07-extract-from-website.md`;
   const steps = [
     { kicker: t("band1Kicker"), title: t("step1Title"), body: t("step1Body") },
     { kicker: t("band2Kicker"), title: t("step2Title"), body: t("step2Body") },
@@ -55,9 +60,9 @@ export async function BrainStorySection() {
             <p className="story-lead">{t("extractLead")}</p>
             <p className="story-lead muted">{t("extractMuted")}</p>
             <div className="btn-row" style={{ marginTop: "0.75rem" }}>
-              <Link className="btn secondary" href="/learn/07-extract-from-website">
+              <a className="btn secondary" href={guideHref}>
                 {t("extractGuide")}
-              </Link>
+              </a>
               <Link className="btn secondary" href="/company-brain">
                 {t("knowledge")}
               </Link>

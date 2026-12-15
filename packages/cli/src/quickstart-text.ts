@@ -7,7 +7,7 @@ Review the draft before you use it
   3. Ask what a client would ask. The answer has to be in brain/ or marked [CONFIRM].
   4. Nothing goes live until you say yes.
 
-Guide: https://agentkbase.com/learn/12-what-you-sell
+Guide: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/12-what-you-sell.md
 `.trim();
 }
 
@@ -41,6 +41,6 @@ What you get in the target repo:
 
 Open the target repo in Cursor. Enable Engram MCP in settings if you use it.
 
-Install guide: https://agentkbase.com/learn/01-first-brain
+Install guide: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/01-first-brain.md
 `.trimStart();
 }
