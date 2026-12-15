@@ -18,5 +18,5 @@ One Instinct-style paragraph on the home page: company assistant on **Telegram**
 
 ## How we know it works
 
-Public page: https://agentkbase.com/learn/12-what-you-sell  
-Remote MCP learn: https://agentkbase.com/learn/14-claude-mcp
+Public page: apps/web/public/learn/12-what-you-sell.md  
+Remote MCP learn: apps/web/public/learn/14-claude-mcp.md
