@@ -393,12 +393,21 @@ a.nav-menu-cta {
   line-height: 1.6;
 }
 
+.home-folder-tree-narrow {
+  display: none;
+}
+
 @media (max-width: 640px) {
   .home-folder-tree {
-    font-size: 0.68rem;
     padding: 0.9rem 1rem;
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
+  }
+
+  .home-folder-tree-wide {
+    display: none;
+  }
+
+  .home-folder-tree-narrow {
+    display: block;
   }
 }
 
@@ -3893,4 +3902,4 @@ button.guide-cta:hover {
   margin-top: 0.75rem;
   font-size: 0.8rem;
   white-space: pre-wrap;
-}
+  }
