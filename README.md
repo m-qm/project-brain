@@ -27,12 +27,12 @@ npx @agentkbase/cli quickstart
 | `@agentkbase/core` | [package](https://www.npmjs.com/package/@agentkbase/core) | pack, validate, brief, zip, URL extract (used by CLI, MCP, and web) |
 | `@agentkbase/mcp` | [package](https://www.npmjs.com/package/@agentkbase/mcp) | read-only MCP (`brain_brief`, `brain_validate`, `brain_read`) |
 
-Optional Langfuse traces: set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` on the CLI or MCP process. Spans record the call, pass or fail, issue codes, and paths. Fact and draft text stays local unless `LANGFUSE_TRACE_CONTENT=1`. See [Eval and routing](https://agentkbase.com/learn/advanced/eval-and-routing).
+Optional Langfuse traces: set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` on the CLI or MCP process. Spans record the call, pass or fail, issue codes, and paths. Fact and draft text stays local unless `LANGFUSE_TRACE_CONTENT=1`. See [Eval and routing](apps/web/public/learn/advanced/eval-and-routing.md).
 | `@agentkbase/templates` | [package](https://www.npmjs.com/package/@agentkbase/templates) | embedded markdown templates (dependency of core) |
 
 ## Quick start (CLI)
 
-A studio or consultancy starts from the public site. Cross out anything the draft invented before an agent reads it. Guide: [Paste your site](https://agentkbase.com/learn/12-what-you-sell).
+A studio or consultancy starts from the public site. Cross out anything the draft invented before an agent reads it. Guide: [Paste your site](apps/web/public/learn/12-what-you-sell.md).
 
 ```bash
 brain setup ./my-studio -n "Studio name" --url https://your-studio.com
@@ -95,7 +95,7 @@ If you see missing chunk errors (`951.js`) or 500 on every page: stop dev, run `
 
 Then open [http://localhost:3000](http://localhost:3000) or [https://agentkbase.com](https://agentkbase.com), use **Try wizard**, export `brain.zip`, unzip into your project.
 
-**Extract from website:** paste a public URL in step 1 of the wizard, or run `brain extract-url https://yoursite.com --init ./my-app`. See [Extract from a website](https://agentkbase.com/learn/07-extract-from-website).
+**Extract from website:** paste a public URL in step 1 of the wizard, or run `brain extract-url https://yoursite.com --init ./my-app`. See [Extract from a website](apps/web/public/learn/07-extract-from-website.md).
 
 ## Monorepo
 
@@ -110,7 +110,7 @@ Then open [http://localhost:3000](http://localhost:3000) or [https://agentkbase.
 
 ## Docs
 
-The guides are on [agentkbase.com/learn](https://agentkbase.com/learn). The `docs/` folder is local only and is not in this repository.
+The guides live in this repository: [`apps/web/public/learn`](apps/web/public/learn) in English and [`apps/web/public/es/learn`](apps/web/public/es/learn) in Spanish. They used to be served at agentkbase.com/learn; those routes redirect to the home page for now. The `docs/` folder is local only and is not in this repository.
 
 How the pieces fit together: [architecture diagram](https://agentkbase-arquitectura.vercel.app), drawn from commit `5b0373d`. Page source: `apps/web/public/learn/15-architecture.md`.
 
