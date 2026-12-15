@@ -46,7 +46,8 @@ export default async function HomePage() {
         <div className="hero-inner hero-inner-narrow">
           <p className="home-folder-kicker">{t("folderKicker")}</p>
           <p className="home-folder-lead">{t("folderLead")}</p>
-          <pre className="home-folder-tree">{t("folderTree")}</pre>
+          <pre className="home-folder-tree home-folder-tree-wide">{t("folderTree")}</pre>
+          <pre className="home-folder-tree home-folder-tree-narrow">{t("folderTreeNarrow")}</pre>
           <pre className="home-folder-tree home-folder-cmd">{t("folderCmd")}</pre>
           <p className="home-folder-close">{t("folderClose")}</p>
         </div>
