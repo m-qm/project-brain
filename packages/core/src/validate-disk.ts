@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { ValidationIssue, ValidationResult } from "./types.js";
 import { REQUIRED_ON_DISK } from "./disk.js";
 import { buildClaimsIndex } from "./claims.js";
+import { validateFactFormatInDir } from "./fact-format.js";
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -34,7 +35,7 @@ export async function validateBrainDir(dir: string): Promise<ValidationResult> {
     }
   }
 
-  const ok = !issues.some((i) => i.level === "error");
+  let ok = !issues.some((i) => i.level === "error");
   if (ok) {
     try {
       const claims = await buildClaimsIndex(dir);
@@ -49,5 +50,15 @@ export async function validateBrainDir(dir: string): Promise<ValidationResult> {
     }
   }
 
+  if (ok) {
+    try {
+      const facts = await validateFactFormatInDir(dir);
+      issues.push(...facts.issues);
+    } catch {
+      issues.push({ level: "warn", message: "Could not check fact provenance blocks." });
+    }
+  }
+
+  ok = !issues.some((i) => i.level === "error");
   return { ok, issues };
 }
