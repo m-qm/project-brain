@@ -89,7 +89,8 @@
     "folderLead": "What an agent reads before it writes a line.",
     "folderTree": "brain/\n├── README.md            layout, and what to edit first\n├── AGENTS.md            read this first: rules, do not invent\n├── facts/\n│   ├── project.md       what you sell, and who it is for\n│   ├── offers.md        prices, packs, lead times\n│   ├── brand-voice.md   words you use, words you never use\n│   ├── clients.md       who agreed to be named, and who did not\n│   └── constraints.md   what must not be said\n├── stories/\n│   └── onboarding.md    how a project actually runs\n└── open-questions.md    the gaps, kept as [CONFIRM]",
     "folderCmd": "brain setup ./studio -n \"Studio name\" --url https://your-studio.com\nbrain validate --dir ./studio",
-    "folderClose": "Each edit is a commit in your git, and a line only leaves [CONFIRM] when a person fills it in. brain validate refuses a folder with no facts."
+    "folderClose": "Each edit is a commit in your git, and a line only leaves [CONFIRM] when a person fills it in. brain validate refuses a folder with no facts.",
+    "folderTreeNarrow": "brain/\n├── README.md\n├── AGENTS.md\n├── facts/\n│   ├── project.md\n│   ├── offers.md\n│   ├── brand-voice.md\n│   ├── clients.md\n│   └── constraints.md\n├── stories/\n│   └── onboarding.md\n└── open-questions.md"
   },
   "showcase": {
     "facts": "FACTS",
