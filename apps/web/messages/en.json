@@ -51,9 +51,9 @@
   },
   "home": {
     "badge": "",
-    "title": "The knowledge base your AI agents read before they speak for you.",
-    "interface": "Plain markdown in your own git. Anything not confirmed stays marked [CONFIRM], and the agent asks a human instead of guessing.",
-    "examples": "Open source (MIT), with a CLI and a read-only MCP for agents.",
+    "title": "Every agent answers with confidence about things you never decided.",
+    "interface": "A studio of two, or one developer with a handful of agents. One agent quotes a project at 4,000. Another answers the same client at 3,200. A third says three weeks when the real lead time is six. Nobody decided any of that. The context lives in the heads of two people, and each agent fills the gap alone.",
+    "examples": "Open source, MIT. Four packages on npm. Cursor reads the folder through .cursor/rules; Claude reads it through the MCP.",
     "textCta": "Text Agent KBase",
     "pricingNote": "Free. Setup is quoted.",
     "startTitle": "Let's get started",
@@ -82,7 +82,14 @@
     "perkSame": "Same base from the wizard or the CLI",
     "perkSkills": "Works alongside SkillTree skill imports",
     "browsing": "Just browsing?",
-    "fiveSteps": "Read the five steps →"
+    "fiveSteps": "Read the five steps →",
+    "audience": "For a small studio, a consultancy, or a developer running agents on a real business: a public site, no marketing team, and more than one agent reading your work.",
+    "category": "The knowledge base your AI agents read before they speak for you.",
+    "folderKicker": "THE FOLDER",
+    "folderLead": "What an agent reads before it writes a line.",
+    "folderTree": "brain/\n├── README.md            layout, and what to edit first\n├── AGENTS.md            read this first: rules, do not invent\n├── facts/\n│   ├── project.md       what you sell, and who it is for\n│   ├── offers.md        prices, packs, lead times\n│   ├── brand-voice.md   words you use, words you never use\n│   ├── clients.md       who agreed to be named, and who did not\n│   └── constraints.md   what must not be said\n├── stories/\n│   └── onboarding.md    how a project actually runs\n└── open-questions.md    the gaps, kept as [CONFIRM]",
+    "folderCmd": "brain setup ./studio -n \"Studio name\" --url https://your-studio.com\nbrain validate --dir ./studio",
+    "folderClose": "Each edit is a commit in your git, and a line only leaves [CONFIRM] when a person fills it in. brain validate refuses a folder with no facts."
   },
   "showcase": {
     "facts": "FACTS",
