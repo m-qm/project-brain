@@ -3,7 +3,7 @@
   "name": "io.github.m-qm/agentkbase",
   "title": "Agent KBase",
   "description": "Read-only MCP server for an Agent KBase brain: the facts your agents read before they act.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "websiteUrl": "https://agentkbase.com",
   "repository": {
     "url": "https://github.com/m-qm/project-brain",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "@agentkbase/mcp",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "transport": {
         "type": "stdio"
       },
