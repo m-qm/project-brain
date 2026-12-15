@@ -1,5 +1,6 @@
 import { listBrainFiles, readBrainFile, searchBrainFiles } from "./brain-files.js";
 import { allowedAmounts, evalDraft, inventedPrices, type EvalCheck } from "./eval-draft.js";
+import { searchBrainWithClaims, type RetrievalConfidence } from "./claims.js";
 import { isRefusalPath, normalizeDraftText, readRefusalTexts } from "./refused.js";
 
 export type AskRoute = "facts" | "story" | "draft";
@@ -7,7 +8,7 @@ export type AskDecision = "pass" | "ask_human";
 export type LoopAction = AskDecision | "retrieve_again" | "revise";
 
 export type AskGap = {
-  code: "missing_price" | "uncovered" | "no_story" | "confirm" | "refused";
+  code: "missing_price" | "uncovered" | "no_story" | "confirm" | "refused" | "low_retrieval";
   detail: string;
 };
 
@@ -57,6 +58,8 @@ export type AskResult = {
   loops: LoopAction[];
   decision: AskDecision;
   draft: WorkerDraft;
+  /** Retrieval confidence for fact questions (BM25 + rewrite). Absent for story and draft routes. */
+  retrieval?: RetrievalConfidence;
 };
 
 const STOP = new Set([
@@ -145,7 +148,7 @@ export function planTask(question: string): BrainPlan {
 }
 
 const HARD_GAP = new Set(["missing_price", "confirm", "refused"]);
-const MISS_GAP = new Set(["uncovered", "no_story"]);
+const MISS_GAP = new Set(["uncovered", "no_story", "low_retrieval"]);
 const REVISABLE = new Set(["invented_proof", "unsafe_cta"]);
 
 /** One wider search, then one revision, then a person. A price or [CONFIRM] never loops. */
@@ -205,6 +208,19 @@ export async function askFromDir(dir: string, question: string): Promise<AskResu
   const firstTerms = strict.length > 0 ? strict : terms;
   const hardGaps = hardStops(plan.question, factsText, await confirmLines(dir, files), terms);
 
+  // Retrieval gate: a fact question is answered only when the best claim covers enough of the question.
+  let retrieval: RetrievalConfidence | undefined;
+  let lowRetrievalGap: AskGap | undefined;
+  if (plan.route === "facts") {
+    retrieval = (await searchBrainWithClaims(dir, plan.question)).retrieval;
+    if (retrieval.action === "ask_human") {
+      lowRetrievalGap = {
+        code: "low_retrieval" as const,
+        detail: `Retrieval confidence is ${retrieval.level} (coverage ${retrieval.coverage}); no fact clearly answers this.`,
+      };
+    }
+  }
+
   let evidence: AskEvidence[] = [];
   let reads: string[] = [];
   if (plan.route === "story") {
@@ -216,6 +232,8 @@ export async function askFromDir(dir: string, question: string): Promise<AskResu
   }
 
   let softGaps = coverageGaps(plan.route, evidence);
+  // Facts alone do not answer this. One wider search may find a story; otherwise a person decides.
+  if (lowRetrievalGap) softGaps = [...softGaps, lowRetrievalGap];
   const issues = draftIssues(plan, factsText);
   let retrievesUsed = 0;
   let revisesUsed = 0;
@@ -243,7 +261,9 @@ export async function askFromDir(dir: string, question: string): Promise<AskResu
         for (const path of uniquePaths(wider)) {
           if (!reads.includes(path)) reads.push(path);
         }
-        softGaps = [];
+        const widerHasStory = wider.some((item) => item.path.startsWith("brain/stories/"));
+        // A low-retrieval gap clears only when a different source (a story) now backs the answer.
+        softGaps = lowRetrievalGap && !widerHasStory ? [lowRetrievalGap] : [];
       }
       continue;
     }
@@ -251,16 +271,20 @@ export async function askFromDir(dir: string, question: string): Promise<AskResu
       revisesUsed += 1;
       continue;
     }
-    return holdIfRefused(
-      finish(dir, plan, reads, evidence, mergedGaps(), issues, loops, action),
-      refused,
+    return withRetrieval(
+      holdIfRefused(finish(dir, plan, reads, evidence, mergedGaps(), issues, loops, action), refused),
+      retrieval,
     );
   }
 
-  return holdIfRefused(
-    finish(dir, plan, reads, evidence, mergedGaps(), issues, loops, "ask_human"),
-    refused,
+  return withRetrieval(
+    holdIfRefused(finish(dir, plan, reads, evidence, mergedGaps(), issues, loops, "ask_human"), refused),
+    retrieval,
   );
+}
+
+function withRetrieval<T extends AskResult>(result: T, retrieval?: RetrievalConfidence): T {
+  return retrieval ? { ...result, retrieval } : result;
 }
 
 function holdIfRefused<T extends AskResult>(result: T, refused: string[]): T {

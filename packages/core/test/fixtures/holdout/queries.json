@@ -1,0 +1,23 @@
+{
+  "note": "Holdout. Written once against the repo's own brain/ (not the fixture brain). Do not tune synonyms, weights or the coverage threshold on these.",
+  "answerable": [
+    {"query": "where is the remote MCP endpoint", "expect": ["brain/facts/distribution.md:16"]},
+    {"query": "how is the remote MCP authenticated", "expect": ["brain/facts/distribution.md:17"]},
+    {"query": "which tools does the remote server expose", "expect": ["brain/facts/distribution.md:18"]},
+    {"query": "is OAuth for the Claude directory shipped", "expect": ["brain/facts/distribution.md:20", "brain/open-questions.md"]},
+    {"query": "is there rate limiting on the MCP endpoint", "expect": ["brain/facts/distribution.md:21", "brain/open-questions.md"]},
+    {"query": "what is the GitHub repository", "expect": ["brain/facts/distribution.md:25"]},
+    {"query": "do we promise guaranteed Google rankings", "expect": ["brain/facts/offer-limits.md:5"]},
+    {"query": "can it publish automatically without a human", "expect": ["brain/facts/offer-limits.md:7"]},
+    {"query": "is a brain only hosted on the server offered", "expect": ["brain/facts/offer-limits.md:8"]},
+    {"query": "is the product in beta", "expect": ["brain/facts/project.md"]},
+    {"query": "who is the target customer", "expect": ["brain/facts/project.md"]},
+    {"query": "what is the setup service fee", "expect": ["brain/open-questions.md:5"]}
+  ],
+  "unanswerable": [
+    "what is the company revenue",
+    "who are the investors",
+    "which cloud region hosts the database",
+    "how many employees work here"
+  ]
+}
