@@ -52,7 +52,7 @@
   "home": {
     "badge": "",
     "title": "Every agent answers with confidence about things you never decided.",
-    "interface": "A studio of two, or one developer with a handful of agents. One agent quotes a project at 4,000. Another answers the same client at 3,200. A third says three weeks when the real lead time is six. Nobody decided any of that. The context lives in the heads of two people, and each agent fills the gap alone.",
+    "interface": "A studio of two, or one developer with a handful of agents. One agent answers a client with a price nobody agreed on. Another promises a delivery date nobody checked. A third names a client who never agreed to be named. You find out when the client replies. The context lives in the heads of two people, and each agent fills the gap on its own.",
     "examples": "Open source, MIT. Four packages on npm. Cursor reads the folder through .cursor/rules; Claude reads it through the MCP.",
     "textCta": "Text Agent KBase",
     "pricingNote": "Free. Setup is quoted.",
@@ -87,10 +87,10 @@
     "category": "The knowledge base your AI agents read before they speak for you.",
     "folderKicker": "THE FOLDER",
     "folderLead": "What an agent reads before it writes a line.",
-    "folderTree": "brain/\n├── README.md            layout, and what to edit first\n├── AGENTS.md            read this first: rules, do not invent\n├── facts/\n│   ├── project.md       what you sell, and who it is for\n│   ├── offers.md        prices, packs, lead times\n│   ├── brand-voice.md   words you use, words you never use\n│   ├── clients.md       who agreed to be named, and who did not\n│   └── constraints.md   what must not be said\n├── stories/\n│   └── onboarding.md    how a project actually runs\n└── open-questions.md    the gaps, kept as [CONFIRM]",
+    "folderTree": "brain/\n├── README.md           the layout, and what to edit first\n├── AGENTS.md           read this first: rules, do not invent\n├── facts/\n│   ├── README.md       one file per topic: project.md, stack.md, team.md\n│   └── project.md      mission, ground truth, and what not to invent\n├── stories/\n│   └── TEMPLATE.md     problem, what we built, how we know it works\n└── open-questions.md   the gaps, kept as [CONFIRM]",
     "folderCmd": "brain setup ./studio -n \"Studio name\" --url https://your-studio.com\nbrain validate --dir ./studio",
     "folderClose": "Each edit is a commit in your git, and a line only leaves [CONFIRM] when a person fills it in. brain validate refuses a folder with no facts.",
-    "folderTreeNarrow": "brain/\n├── README.md\n├── AGENTS.md\n├── facts/\n│   ├── project.md\n│   ├── offers.md\n│   ├── brand-voice.md\n│   ├── clients.md\n│   └── constraints.md\n├── stories/\n│   └── onboarding.md\n└── open-questions.md"
+    "folderTreeNarrow": "brain/\n├── README.md\n├── AGENTS.md\n├── facts/\n│   ├── README.md\n│   └── project.md\n├── stories/\n│   └── TEMPLATE.md\n└── open-questions.md"
   },
   "showcase": {
     "facts": "FACTS",
