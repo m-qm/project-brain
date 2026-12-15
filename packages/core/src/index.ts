@@ -43,6 +43,19 @@ export {
   type ClaimStatus,
 } from "./claims.js";
 export { buildBriefFromDir } from "./brief-from-dir.js";
+export {
+  FACT_CATEGORIES,
+  parseFactRecordsFromMarkdown,
+  renderFactRecord,
+  splitFactSource,
+  validateFactFormat,
+  validateFactFormatInDir,
+  type FactCategory,
+  type FactConfidence,
+  type FactFormatReport,
+  type FactRecord,
+  type FactStatus,
+} from "./fact-format.js";
 export { validatePublicHttpUrl } from "./url-security.js";
 export {
   extractBrainFromHtml,
