@@ -395,8 +395,10 @@ a.nav-menu-cta {
 
 @media (max-width: 640px) {
   .home-folder-tree {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     padding: 0.9rem 1rem;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
   }
 }
 
@@ -3891,4 +3893,4 @@ button.guide-cta:hover {
   margin-top: 0.75rem;
   font-size: 0.8rem;
   white-space: pre-wrap;
-    }
+}
