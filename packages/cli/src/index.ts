@@ -8,6 +8,7 @@ import { quickstartText, reviewAfterExtractText } from "./quickstart-text.js";
 import {
   writeBrainToDisk,
   validateBrainDir,
+  STUDIO_OPEN_QUESTIONS,
   evalDraftAgainstDir,
   askFromDir,
   buildBehaviorSet,
@@ -55,17 +56,43 @@ function traceHost(url: string): string {
   }
 }
 
-function defaultInput(name: string, description?: string): BrainInput {
+type TemplateName = "studio" | "software";
+
+function parseTemplate(value?: string): TemplateName {
+  const t = (value ?? "studio").trim().toLowerCase();
+  if (t !== "studio" && t !== "software") {
+    console.error(`Unknown template "${value}". Use studio or software.`);
+    process.exit(1);
+  }
+  return t;
+}
+
+function defaultInput(name: string, description?: string, template: TemplateName = "studio"): BrainInput {
+  if (template === "software") {
+    return {
+      projectName: name,
+      projectDescription:
+        description ?? "Describe what this project does in one or two sentences.",
+      factBullets: ["Stack and repo URL (edit me)", "Current milestone or release (edit me)"],
+      storyTitle: "Core system",
+      storyProblem: "(What pain does this project solve?)",
+      storyBuilt: "(Main components and boundaries.)",
+      storyProof: "(Tests, metrics, or review gates.)",
+      openQuestions: ["Deployment target", "Auth provider"],
+      template,
+    };
+  }
   return {
     projectName: name,
     projectDescription:
-      description ?? "Describe what this project does in one or two sentences.",
-    factBullets: ["Stack and repo URL (edit me)", "Current milestone or release (edit me)"],
-    storyTitle: "Core system",
-    storyProblem: "(What pain does this project solve?)",
-    storyBuilt: "(Main components and boundaries.)",
-    storyProof: "(Tests, metrics, or review gates.)",
-    openQuestions: ["Deployment target", "Auth provider"],
+      description ?? "(edit me) One sentence: what the studio sells, and to whom.",
+    factBullets: ["(edit me) Legal name, location, team size, languages"],
+    storyTitle: "How we work",
+    storyProblem: "(edit me) Which client problem do we solve?",
+    storyBuilt: "(edit me) How an engagement runs, from first call to delivery.",
+    storyProof: "(edit me) What a client can check: past work, reviews, numbers we can prove.",
+    openQuestions: STUDIO_OPEN_QUESTIONS,
+    template,
   };
 }
 
@@ -75,6 +102,7 @@ program
   .argument("[dir]", "Target directory (repo root)", ".")
   .option("-n, --name <name>", "Project name")
   .option("-d, --description <text>", "Mission / one line description")
+  .option("--template <name>", "Starter layout: studio (default) or software", "studio")
   .option("--url <url>", "Prefill from public website (calls extract engine)")
   .option("--multipage", "With --url, scan extra same-site pages (heuristic)")
   .option("--deep", "With --url, LLM picks extra pages (falls back to heuristic)")
@@ -88,6 +116,7 @@ program
         name?: string;
         description?: string;
         url?: string;
+        template?: string;
         multipage?: boolean;
         deep?: boolean;
         engramProject?: string;
@@ -96,7 +125,7 @@ program
       },
     ) => {
       const target = resolve(dir);
-      let input = defaultInput(opts.name ?? "my-project", opts.description);
+      let input = defaultInput(opts.name ?? "my-project", opts.description, parseTemplate(opts.template));
 
       if (opts.url?.trim()) {
         const url = opts.url.trim();
@@ -149,9 +178,10 @@ program
 
 program
   .command("validate")
-  .description("Check required brain files exist")
+  .description("Check a brain is ready: no placeholders, no sample data, nothing left to confirm")
   .option("--dir <path>", "Brain root directory", ".")
-  .action(async (opts: { dir: string }) => {
+  .option("--allow-draft", "Exit 0 when the only thing left is open [CONFIRM] questions")
+  .action(async (opts: { dir: string; allowDraft?: boolean }) => {
     const target = resolve(opts.dir);
     const result = await observeCommand(
       "brain_validate",
@@ -167,12 +197,17 @@ program
       const prefix = issue.level === "error" ? "ERROR" : "WARN";
       console.log(`${prefix}: ${issue.message}`);
     }
-    if (!result.ok) {
+    if (result.status === "failed" || (!result.status && !result.ok)) {
       process.exitCode = 1;
-      console.log(`\nValidation failed for ${target}`);
-      console.log("Tip: run from the repo root and pass --dir ./examples/fictional-saas-brain or --dir ./my-app");
+      console.log(`\nFailed: ${target}`);
+      console.log("Fix the errors above. Tip: run from the repo root or pass --dir ./my-app");
+    } else if (result.status === "draft") {
+      const n = result.openQuestions ?? 0;
+      console.log(`\nDraft: ${n} open question${n === 1 ? "" : "s"} (${target}).`);
+      console.log("Not ready for agents yet. Answer or remove each [CONFIRM], then run validate again.");
+      if (!opts.allowDraft) process.exitCode = 2;
     } else {
-      console.log(`Validation passed (${target}).`);
+      console.log(`Ready (${target}). No placeholders, no sample data, nothing open.`);
     }
   });
 

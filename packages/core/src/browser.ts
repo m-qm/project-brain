@@ -1,4 +1,4 @@
-export type { BrainInput, PackFile, ValidationIssue, ValidationResult } from "./types.js";
+export type { BrainInput, PackFile, ValidationIssue, ValidationResult, ValidationStatus } from "./types.js";
 export { slugify } from "./slug.js";
 export { buildPackFiles } from "./pack.js";
 export { validateBrainInput, validateBrainInputStrict } from "./validate.js";

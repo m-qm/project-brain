@@ -50,7 +50,7 @@ server.registerTool(
   {
     title: "Validate brain",
     description:
-      "Check that the required brain files exist and report empty [CONFIRM] placeholders. Returns JSON `{ dir, ok, issues }`. Read-only. Same checks as `brain validate`.",
+      "Check the brain: required files, leftover placeholders, sample data, mission, open [CONFIRM] items. Returns JSON `{ dir, ok, status, openQuestions, issues }` where status is failed, draft or ready. Read-only. Same checks as `brain validate`.",
     inputSchema: { dir: dirField },
     annotations: readOnly,
   },
