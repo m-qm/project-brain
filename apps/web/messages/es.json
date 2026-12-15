@@ -51,9 +51,9 @@
   },
   "home": {
     "badge": "",
-    "title": "La base de conocimiento que leen tus agentes de IA antes de hablar por ti.",
-    "interface": "Markdown plano en tu propio git. Lo que no está confirmado queda marcado [CONFIRM], y el agente pregunta a una persona en vez de adivinar.",
-    "examples": "Código abierto (MIT), con una CLI y un MCP de solo lectura para agentes.",
+    "title": "Cada agente responde con seguridad sobre cosas que nunca decidiste.",
+    "interface": "Un estudio de dos personas, o un desarrollador con varios agentes. Un agente responde a un cliente con un precio que nadie acordo. Otro promete una fecha de entrega que nadie comprobo. Un tercero nombra a un cliente que nunca acepto salir con su nombre. Te enteras cuando responde el cliente. El contexto vive en la cabeza de dos personas, y cada agente rellena el hueco por su cuenta.",
+    "examples": "Codigo abierto, MIT. Cuatro paquetes en npm. Cursor lee la carpeta con .cursor/rules; Claude la lee por el MCP.",
     "textCta": "Escribe a Agent KBase",
     "pricingNote": "Gratis. El montaje se cotiza.",
     "startTitle": "Empecemos",
@@ -82,7 +82,15 @@
     "perkSame": "La misma base, desde el asistente o la CLI",
     "perkSkills": "Funciona junto a la importación de skills de SkillTree",
     "browsing": "¿Solo miras?",
-    "fiveSteps": "Lee los cinco pasos →"
+    "fiveSteps": "Lee los cinco pasos →",
+    "audience": "Para un estudio pequeno, una consultoria o un desarrollador con agentes sobre un negocio real: web publica, sin equipo de marketing y mas de un agente leyendo tu trabajo.",
+    "category": "La base de conocimiento que tus agentes de IA leen antes de hablar por ti.",
+    "folderKicker": "LA CARPETA",
+    "folderLead": "Lo que un agente lee antes de escribir una linea.",
+    "folderTree": "brain/\n├── README.md           el mapa, y que editar primero\n├── AGENTS.md           esto se lee primero: reglas, no inventar\n├── facts/\n│   ├── README.md       un archivo por tema: project.md, stack.md, team.md\n│   └── project.md      mision, datos comprobables y lo que no se inventa\n├── stories/\n│   └── TEMPLATE.md     problema, que se construyo, como sabemos que funciona\n└── open-questions.md   los huecos, como [CONFIRM]",
+    "folderCmd": "brain setup ./studio -n \"Studio name\" --url https://your-studio.com\nbrain validate --dir ./studio",
+    "folderClose": "Cada cambio es un commit en tu git, y una linea solo sale de [CONFIRM] cuando la rellena una persona. brain validate rechaza una carpeta sin hechos.",
+    "folderTreeNarrow": "brain/\n├── README.md\n├── AGENTS.md\n├── facts/\n│   ├── README.md\n│   └── project.md\n├── stories/\n│   └── TEMPLATE.md\n└── open-questions.md"
   },
   "showcase": {
     "facts": "HECHOS",

@@ -25,6 +25,8 @@ export default async function HomePage() {
         <div className="hero-inner hero-inner-narrow">
           <h1 className="hero-title hero-title-plain">{t("title")}</h1>
           <p className="hero-lead">{t("interface")}</p>
+          <p className="home-hero-audience">{t("audience")}</p>
+          <h2 className="home-hero-category">{t("category")}</h2>
           <p className="hero-examples">{t("examples")}</p>
           <Link className="btn home-text-cta" href="/login">
             {t("textCta")}
@@ -38,6 +40,16 @@ export default async function HomePage() {
           >
             <source src="/1-agentkbase-demo-v2-ab4c0452.mp4" type="video/mp4" />
           </video>
+        </div>
+      </section>
+      <section className="home-folder">
+        <div className="hero-inner hero-inner-narrow">
+          <p className="home-folder-kicker">{t("folderKicker")}</p>
+          <p className="home-folder-lead">{t("folderLead")}</p>
+          <pre className="home-folder-tree home-folder-tree-wide">{t("folderTree")}</pre>
+          <pre className="home-folder-tree home-folder-tree-narrow">{t("folderTreeNarrow")}</pre>
+          <pre className="home-folder-tree home-folder-cmd">{t("folderCmd")}</pre>
+          <p className="home-folder-close">{t("folderClose")}</p>
         </div>
       </section>
     </div>
