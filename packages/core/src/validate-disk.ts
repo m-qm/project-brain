@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { ValidationIssue, ValidationResult } from "./types.js";
 import { REQUIRED_ON_DISK } from "./disk.js";
 import { buildClaimsIndex } from "./claims.js";
+import { validateFactFormatInDir } from "./fact-format.js";
 import { listBrainFiles } from "./brain-files.js";
 
 async function exists(path: string): Promise<boolean> {
@@ -161,6 +162,13 @@ export async function validateBrainDir(dir: string): Promise<ValidationResult> {
     }
   } catch {
     issues.push({ level: "warn", message: "Could not build claims index." });
+  }
+
+  try {
+    const factFormat = await validateFactFormatInDir(dir);
+    issues.push(...factFormat.issues);
+  } catch {
+    issues.push({ level: "warn", message: "Could not check fact provenance blocks." });
   }
 
   const hasError = issues.some((i) => i.level === "error");
