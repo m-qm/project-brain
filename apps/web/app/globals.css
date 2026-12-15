@@ -393,6 +393,10 @@ a.nav-menu-cta {
   line-height: 1.6;
 }
 
+.home-folder .hero-inner-narrow {
+  max-width: 46rem;
+}
+
 .home-folder-tree-narrow {
   display: none;
 }
@@ -3902,4 +3906,4 @@ button.guide-cta:hover {
   margin-top: 0.75rem;
   font-size: 0.8rem;
   white-space: pre-wrap;
-  }
+                     }
