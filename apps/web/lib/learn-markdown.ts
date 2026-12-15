@@ -209,6 +209,21 @@ export function learnMarkdownToHtml(md: string, options?: { diagrams?: boolean }
       flushList();
       continue;
     }
+    const image = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(line.trim());
+    if (image) {
+      flushList();
+      const alt = image[1] ?? "";
+      const src = image[2] ?? "";
+      if (/^(https?:\/\/|\/)/.test(src)) {
+        out.push(
+          `<figure class="learn-figure">` +
+            `<img src="${escape(src)}" alt="${escape(alt)}" loading="lazy" decoding="async" />` +
+            (alt ? `<figcaption>${inlineMd(escape(alt))}</figcaption>` : "") +
+            `</figure>`,
+        );
+        continue;
+      }
+    }
     flushList();
     const trimmed = line.trim();
     if (/^do not store secrets/i.test(trimmed)) {
