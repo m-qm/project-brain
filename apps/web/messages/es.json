@@ -89,7 +89,8 @@
     "folderLead": "Lo que un agente lee antes de escribir una linea.",
     "folderTree": "brain/\n├── README.md            el mapa, y que editar primero\n├── AGENTS.md            esto se lee primero: reglas, no inventar\n├── facts/\n│   ├── project.md       que vendes, y para quien es\n│   ├── offers.md        precios, packs, plazos\n│   ├── brand-voice.md   palabras que usas, palabras que nunca usas\n│   ├── clients.md       quien acepto salir con nombre, y quien no\n│   └── constraints.md   lo que no se puede decir\n├── stories/\n│   └── onboarding.md    como funciona un proyecto de verdad\n└── open-questions.md    los huecos, como [CONFIRM]",
     "folderCmd": "brain setup ./studio -n \"Studio name\" --url https://your-studio.com\nbrain validate --dir ./studio",
-    "folderClose": "Cada cambio es un commit en tu git, y una linea solo sale de [CONFIRM] cuando la rellena una persona. brain validate rechaza una carpeta sin hechos."
+    "folderClose": "Cada cambio es un commit en tu git, y una linea solo sale de [CONFIRM] cuando la rellena una persona. brain validate rechaza una carpeta sin hechos.",
+    "folderTreeNarrow": "brain/\n├── README.md\n├── AGENTS.md\n├── facts/\n│   ├── project.md\n│   ├── offers.md\n│   ├── brand-voice.md\n│   ├── clients.md\n│   └── constraints.md\n├── stories/\n│   └── onboarding.md\n└── open-questions.md"
   },
   "showcase": {
     "facts": "HECHOS",
