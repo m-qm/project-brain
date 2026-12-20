@@ -10,7 +10,8 @@
     "dev:resync": "node scripts/dev-resync-core.mjs",
     "prestart": "node scripts/embed-company-brain.mjs && node scripts/copy-docs.mjs",
     "start": "next start",
-    "build": "next build"
+    "build": "next build",
+    "test": "node --experimental-strip-types --import ./scripts/ts-hooks.mjs --test lib/*.test.ts"
   },
   "dependencies": {
     "@agentkbase/core": "workspace:*",

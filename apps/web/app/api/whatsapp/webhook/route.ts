@@ -1,10 +1,15 @@
+import { firstTime, seenKey } from "@/lib/chat-store";
+import { inboundMessages } from "@/lib/whatsapp-onboarding";
 import {
-  inboundText,
-  nextOnboarding,
-  notifyOnboardingLead,
-  readOnboardingSession,
-  writeOnboardingSession,
-} from "@/lib/whatsapp-onboarding";
+  readWhatsAppChat,
+  replyToWhatsAppLead,
+  sendWhatsAppText,
+  signatureOk,
+  writeWhatsAppChat,
+} from "@/lib/whatsapp-chat";
+
+/** The agent call takes a few seconds; WhatsApp gives up on a slow webhook and retries. */
+export const maxDuration = 60;
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -18,42 +23,34 @@ export async function GET(req: Request) {
   return new Response("forbidden", { status: 403 });
 }
 
-async function sendReply(to: string, body: string, token: string, phoneNumberId: string) {
-  await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to,
-      type: "text",
-      text: { body },
-    }),
-  });
-}
-
 export async function POST(req: Request) {
+  const raw = await req.text();
+  if (!signatureOk(raw, req.headers.get("x-hub-signature-256"), process.env.WHATSAPP_APP_SECRET?.trim())) {
+    return new Response("forbidden", { status: 403 });
+  }
+
   let body: unknown;
   try {
-    body = await req.json();
+    body = JSON.parse(raw);
   } catch {
     return Response.json({ ok: true });
   }
 
-  const inbound = inboundText(body);
-  const token = process.env.WHATSAPP_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  if (!inbound || !token || !phoneNumberId) {
+  const token = process.env.WHATSAPP_TOKEN?.trim();
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const messages = inboundMessages(body);
+  if (!token || !phoneNumberId || !messages.length) {
     return Response.json({ ok: true });
   }
 
-  const previous = await readOnboardingSession(inbound.from);
-  const turn = nextOnboarding(previous, inbound.text, inbound.from);
-  await writeOnboardingSession(turn.session);
-  if (turn.finished) await notifyOnboardingLead(turn.session);
+  for (const message of messages) {
+    if (message.id && !(await firstTime(seenKey("whatsapp", message.id)))) continue;
 
-  await sendReply(inbound.from, turn.reply, token, phoneNumberId).catch(() => undefined);
+    const previous = await readWhatsAppChat(message.from);
+    const turn = await replyToWhatsAppLead(previous, { from: message.from, text: message.text });
+    await writeWhatsAppChat(turn.chat);
+    await sendWhatsAppText(token, phoneNumberId, message.from, turn.reply).catch(() => undefined);
+  }
+
   return Response.json({ ok: true });
 }
