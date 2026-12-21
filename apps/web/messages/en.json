@@ -51,9 +51,9 @@
   },
   "home": {
     "badge": "",
-    "title": "The knowledge base your AI agents read before they speak for you.",
-    "interface": "Plain markdown in your own git. Anything not confirmed stays marked [CONFIRM], and the agent asks a human instead of guessing.",
-    "examples": "Open source (MIT), with a CLI and a read-only MCP for agents.",
+    "title": "Every agent answers with confidence about things you never decided.",
+    "interface": "A studio of two, or one developer with a handful of agents. One agent answers a client with a price nobody agreed on. Another promises a delivery date nobody checked. A third names a client who never agreed to be named. You find out when the client replies. The context lives in the heads of two people, and each agent fills the gap on its own.",
+    "examples": "Open source, MIT. Four packages on npm. Cursor reads the folder through .cursor/rules; Claude reads it through the MCP.",
     "textCta": "Text Agent KBase",
     "pricingNote": "Free. Setup is quoted.",
     "startTitle": "Let's get started",
@@ -82,7 +82,15 @@
     "perkSame": "Same base from the wizard or the CLI",
     "perkSkills": "Works alongside SkillTree skill imports",
     "browsing": "Just browsing?",
-    "fiveSteps": "Read the five steps →"
+    "fiveSteps": "Read the five steps →",
+    "audience": "For a small studio, a consultancy, or a developer running agents on a real business: a public site, no marketing team, and more than one agent reading your work.",
+    "category": "The knowledge base your AI agents read before they speak for you.",
+    "folderKicker": "THE FOLDER",
+    "folderLead": "What an agent reads before it writes a line.",
+    "folderTree": "brain/\n├── README.md           the layout, and what to edit first\n├── AGENTS.md           read this first: rules, do not invent\n├── facts/\n│   ├── README.md       one file per topic: project.md, stack.md, team.md\n│   └── project.md      mission, ground truth, and what not to invent\n├── stories/\n│   └── TEMPLATE.md     problem, what we built, how we know it works\n└── open-questions.md   the gaps, kept as [CONFIRM]",
+    "folderCmd": "brain setup ./studio -n \"Studio name\" --url https://your-studio.com\nbrain validate --dir ./studio",
+    "folderClose": "Each edit is a commit in your git, and a line only leaves [CONFIRM] when a person fills it in. brain validate refuses a folder with no facts.",
+    "folderTreeNarrow": "brain/\n├── README.md\n├── AGENTS.md\n├── facts/\n│   ├── README.md\n│   └── project.md\n├── stories/\n│   └── TEMPLATE.md\n└── open-questions.md"
   },
   "showcase": {
     "facts": "FACTS",
