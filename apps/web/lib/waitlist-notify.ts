@@ -42,7 +42,7 @@ async function resendSend(
 function ownerNotifyText(payload: WaitlistPayload): string {
   return [
     payload.product === "company-brain-kit"
-      ? "New Company Brain Kit waitlist signup"
+      ? "New Company Brain Kit signup"
       : "New knowledge layer waitlist signup",
     "",
     `Submitter email (form field): ${payload.email}`,
@@ -57,9 +57,11 @@ function ownerNotifyText(payload: WaitlistPayload): string {
 function subscriberConfirmText(payload: WaitlistPayload): string {
   if (payload.product === "company-brain-kit") {
     return [
-      "Thanks for joining the Company Brain Kit waitlist.",
+      "Thanks for signing up for Company Brain Kit updates.",
       "",
-      "I will email you when the kit is ready, with the early-bird price. Nothing has been charged. No need to reply.",
+      "The kit is on sale now, 19 USD: https://thecompanybrain.gumroad.com/l/bmjkbw",
+      "",
+      "I will email you when there is something new in it. Nothing has been charged. No need to reply.",
       "",
       "If you did not sign up, ignore this email.",
     ].join("\n");
@@ -112,7 +114,7 @@ export async function sendWaitlistEmail(payload: WaitlistPayload): Promise<Waitl
       from,
       [payload.email],
       payload.product === "company-brain-kit"
-        ? "You're on the Company Brain Kit waitlist"
+        ? "Company Brain Kit updates"
         : "You're on the Agent KBase knowledge layer waitlist",
       subscriberConfirmText(payload),
     );
