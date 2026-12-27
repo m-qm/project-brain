@@ -3,7 +3,7 @@ import { setRequestLocale } from "next-intl/server";
 import { SiteNav } from "../../components/SiteNav";
 import { KitWaitlistForm } from "./KitWaitlistForm";
 
-const KIT_URL = "https://mireiaquill.gumroad.com/l/bmjkbw";
+const KIT_URL = "https://thecompanybrain.gumroad.com/l/bmjkbw";
 
 export const metadata: Metadata = {
   title: "The Company Brain Kit | Agent KBase",
