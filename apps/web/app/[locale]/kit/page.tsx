@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const COPY = {
   en: {
     h1: "The Company Brain Kit: a guide and templates so your AI agents stop guessing.",
-    lead: "Your agents start every session cold. They don't know your prices, your clients or what you decided last week, so they fill the gaps themselves. The kit puts what your team knows in one folder of plain text in your own git, and every agent reads it before it answers.",
+    lead: "Your agents start every session cold, so they guess. The kit puts what your team knows in your git, and every agent reads it first.",
     whatTitle: "What you get",
     items: [
       "The guide: 74 pages in ten chapters, PDF. From your first AGENTS.md to a two week rollout with five people.",
@@ -30,8 +30,8 @@ const COPY = {
     footer: "Written by Mireia Querol, a software engineer. hello@agentkbase.com",
   },
   es: {
-    h1: "The Company Brain Kit: una guía y unas plantillas para que tus agentes de IA dejen de inventar sobre tu negocio.",
-    lead: "Tus agentes empiezan cada sesión en frío. No saben tus precios, tus clientes ni lo que decidiste la semana pasada, así que rellenan los huecos por su cuenta. El kit mete lo que sabe tu equipo en una carpeta de texto normal en tu propio git, y todos los agentes la leen antes de contestar.",
+    h1: "The Company Brain Kit: una guía y unas plantillas para que tus agentes de IA dejen de inventar.",
+    lead: "Tus agentes empiezan en frío, así que se inventan lo que falta. El kit pone lo que sabe tu equipo en tu git, y cada agente lo lee antes de contestar.",
     whatTitle: "Qué incluye",
     items: [
       "La guía: 74 páginas en diez capítulos, en PDF. Desde tu primer AGENTS.md hasta un despliegue de dos semanas con cinco personas.",
