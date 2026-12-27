@@ -134,3 +134,4 @@ export async function sendWaitlistEmail(payload: WaitlistPayload): Promise<Waitl
     return { ok: false, detail: message };
   }
 }
+
