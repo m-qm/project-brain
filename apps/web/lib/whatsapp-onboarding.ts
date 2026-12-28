@@ -308,6 +308,43 @@ async function resendEmail(
   return Boolean(response?.ok);
 }
 
+/**
+ * Email the operator as soon as a stranger starts a chat, before any field is known.
+ * A "hola, cuanto cuesta?" is a lead even when the person never answers the questions.
+ */
+export async function notifyNewChat(input: {
+  channel: "telegram" | "whatsapp";
+  from: string;
+  profileName?: string;
+  username?: string;
+  text: string;
+}): Promise<boolean> {
+  const resendKey = waitlistResendKey();
+  const notifyTo = process.env.WAITLIST_NOTIFY_EMAIL?.trim() || "hello@agentkbase.com";
+  const from = process.env.RESEND_FROM?.trim() || "Agent KBase <notifications@agentkbase.com>";
+  if (!resendKey) return false;
+
+  const channelName = input.channel === "telegram" ? "Telegram" : "WhatsApp";
+  const lines = [
+    `Nuevo lead · ${channelName}`,
+    `Fecha: ${new Date().toISOString()}`,
+    `Canal: ${input.channel} · Id: ${input.from}${input.username ? ` · @${input.username}` : ""}`,
+    `Perfil: ${input.profileName ?? ""}`,
+    `Dijo: "${input.text.replace(/\s+/g, " ").slice(0, 500)}"`,
+    "Estado: conversacion",
+    "Investigacion: pendiente",
+    "Lista: agentkbase.com/api/leads (la clave esta en la caja fuerte)",
+  ];
+
+  return resendEmail(
+    resendKey,
+    from,
+    notifyTo,
+    `Nuevo lead: ${input.profileName || input.from}`,
+    lines.join("\n"),
+  );
+}
+
 /** Email the operator, and send the person a short confirmation that we received their details. */
 export async function notifyOnboardingLead(
   session: OnboardingSession,
