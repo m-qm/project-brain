@@ -393,7 +393,7 @@ export async function writeTelegramChat(
     lastSeenAt: now,
     notifiedAt: previous?.notifiedAt,
     leadEmailSentAt: previous?.leadEmailSentAt,
-    research: previous?.research,
+    research: previous?.research ?? (answers.website ? { estado: "pendiente" } : undefined),
     chat: undefined,
   };
 
