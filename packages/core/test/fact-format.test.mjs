@@ -125,11 +125,22 @@ test("confidence and the [CONFIRM] marker must agree", async () => {
   assert.ok(errors.some((e) => /carries \[CONFIRM\] but confidence is `confirmed`/.test(e.message)));
 });
 
-test("a confirm fact with the marker passes", async () => {
+test("a confirm fact with the marker and an owner passes", async () => {
+  const { errors } = await errorsFor([
+    block({
+      confidence: "confirm",
+      statement: "[CONFIRM] Billing is not implemented in v1.",
+      owner: "mireia",
+    }),
+  ]);
+  assert.deepEqual(errors, []);
+});
+
+test("a confirm fact with no owner is an error", async () => {
   const { errors } = await errorsFor([
     block({ confidence: "confirm", statement: "[CONFIRM] Billing is not implemented in v1." }),
   ]);
-  assert.deepEqual(errors, []);
+  assert.ok(errors.some((e) => /names its `owner`/.test(e.message)));
 });
 
 test("quote must appear in the source file", async () => {
@@ -143,16 +154,21 @@ test("a missing source file warns instead of failing", async () => {
   assert.ok(report.issues.some((i) => i.level === "warn" && /not found; quote could not be checked/.test(i.message)));
 });
 
-test("source must be a brain path or a scheme ref", async () => {
+test("source must be a repo path or a scheme ref", async () => {
   const { errors } = await errorsFor([block({ source: "somewhere" })]);
-  assert.ok(errors.some((e) => /must be a brain\/ or docs\/ path/.test(e.message)));
+  assert.ok(errors.some((e) => /must be a repo path/.test(e.message)));
 });
 
-test("a scheme source skips the quote check", async () => {
+test("a scheme source skips the quote check but needs the person who approved it", async () => {
   const { errors } = await errorsFor([
-    block({ source: "telegram:2026-12-15T12:10", quote: "lo dejamos en 19 dólares" }),
+    block({ source: "telegram:2026-12-15T12:10", quote: "lo dejamos en 19 dólares", owner: "mireia" }),
   ]);
   assert.deepEqual(errors, []);
+
+  const noOwner = await errorsFor([
+    block({ source: "telegram:2026-12-15T12:10", quote: "lo dejamos en 19 dólares" }),
+  ]);
+  assert.ok(noOwner.errors.some((e) => /a confirmed fact names its `owner`/.test(e.message)));
 });
 
 test("retired facts need retired_on, others must not have it", async () => {
@@ -199,9 +215,10 @@ test("legacy bullets are silent when no fact uses the format", async () => {
 });
 
 test("repo brain and the example brain pass the fact check", async () => {
-  const repo = await validateFactFormatInDir(repoRoot, { today: TODAY });
+  const repo = await validateFactFormatInDir(repoRoot);
   assert.equal(repo.issues.filter((i) => i.level === "error").length, 0);
-  assert.equal(repo.records.length, 0);
+  // brain/facts/system.md documents this repo in the same format; every quote is checked above.
+  assert.ok(repo.records.length > 0);
   assert.ok(repo.legacyBullets > 0);
 
   const example = await validateFactFormatInDir(join(repoRoot, "examples/fictional-saas-brain"), {

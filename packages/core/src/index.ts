@@ -26,6 +26,9 @@ export { factsTextFromBrainInput } from "./facts-from-input.js";
 export { evalDraftAgainstBrainInput } from "./eval-from-input.js";
 export {
   BrainPathError,
+  INBOX_FILE,
+  INBOX_PREFIX,
+  isInboxPath,
   listBrainFiles,
   normalizeBrainRel,
   readBrainFile,
@@ -51,7 +54,10 @@ export {
 export { buildBriefFromDir } from "./brief-from-dir.js";
 export {
   FACT_CATEGORIES,
+  isRepoSourcePath,
   parseFactRecordsFromMarkdown,
+  quoteIsInSource,
+  readFactSourceText,
   renderFactRecord,
   splitFactSource,
   validateFactFormat,
@@ -62,6 +68,17 @@ export {
   type FactRecord,
   type FactStatus,
 } from "./fact-format.js";
+export {
+  captureFacts,
+  listPendingFacts,
+  parseProposals,
+  promoteFact,
+  type CaptureOutcome,
+  type CaptureOutcomeKind,
+  type CaptureReport,
+  type FactProposal,
+  type PromoteResult,
+} from "./capture.js";
 export { validatePublicHttpUrl } from "./url-security.js";
 export {
   extractBrainFromHtml,

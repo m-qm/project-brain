@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import type { ValidationIssue, ValidationResult } from "./types.js";
-import { listBrainFiles, readBrainFile } from "./brain-files.js";
+import { INBOX_PREFIX, listBrainFiles, readBrainFile } from "./brain-files.js";
 
 /**
  * Provenance format for facts in `brain/facts/`.
@@ -10,6 +10,13 @@ import { listBrainFiles, readBrainFile } from "./brain-files.js";
  * indented `key: value` metadata lines. The bullet stays a normal bullet, so
  * `buildClaimsIndex`, `brief`, `eval` and the MCP tools keep reading it; the
  * metadata lines are not bullets, so the claims parser ignores them.
+ *
+ * Two tiers share the format (see FACT-FORMAT.md):
+ *
+ * - `confidence: confirmed` with a source the validator can read is **verified**:
+ *   the agent checked it against the repo and wrote it without asking anyone.
+ * - `confidence: confirm` is **pending**: the quote cannot be checked, so the
+ *   fact names its `owner`, carries `[CONFIRM]` and waits in `brain/_inbox/`.
  *
  * Spec: FACT-FORMAT.md
  */
@@ -39,10 +46,15 @@ export type FactRecord = {
   category: FactCategory;
   confidence: FactConfidence;
   status: FactStatus;
-  /** Where the statement came from: `brain/...` path (optional `#anchor`) or `scheme:value`. */
+  /**
+   * Where the statement came from: a repo path (`brain/...`, `docs/...`, or code such as
+   * `packages/core/src/ask.ts`; optional `#anchor`) or a `scheme:value` ref.
+   */
   source: string;
   /** Verbatim words from the source that support the statement. */
   quote: string;
+  /** Person who confirms or approved it. Required whenever the quote cannot be checked. */
+  owner?: string;
   /** Id of the fact this one replaces. */
   supersedes?: string;
   /** ISO date the fact was retired (`/olvida`). */
@@ -59,6 +71,8 @@ export type FactFormatReport = {
   ok: boolean;
   issues: ValidationIssue[];
   records: FactRecord[];
+  /** Records waiting in `brain/_inbox/` for a person to approve them. */
+  pending: FactRecord[];
   /** Bullets in `brain/facts/` with no provenance block (pre-format facts). */
   legacyBullets: number;
 };
@@ -69,15 +83,18 @@ const BULLET_RE = /^(\*|-)\s+(.*)$/;
 const HEADING_RE = /^(#{1,6})\s+(.+)$/;
 const META_RE = /^\s{2,}([a-z][a-z0-9_]*)\s*:\s*(.*)$/;
 const CONFIRM_RE = /\[(?:CONFIRM|CONFIRMAR)\]/i;
-const SOURCE_PATH_RE = /^(?:brain|docs)\/[^\s]+$/;
 const SOURCE_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\S+$/;
+/** Directories that are never a source: build output, installed packages, git internals. */
+const SOURCE_DENY = new Set(["node_modules", ".git", ".next", "dist", ".turbo"]);
+const SINGLE_FILE_RE = /^(?:\.[A-Za-z0-9_.-]+|[A-Za-z0-9_-]+\.[A-Za-z0-9]+)$/;
 
 const REQUIRED_KEYS = ["id", "date", "category", "confidence", "status", "source", "quote"] as const;
-const KNOWN_KEYS = new Set<string>([...REQUIRED_KEYS, "supersedes", "retired_on"]);
+const KNOWN_KEYS = new Set<string>([...REQUIRED_KEYS, "supersedes", "retired_on", "owner"]);
 
 const MAX_STATEMENT_CHARS = 400;
 const MIN_QUOTE_CHARS = 6;
 const MAX_QUOTE_CHARS = 400;
+const MAX_OWNER_CHARS = 80;
 
 function normalize(text: string): string {
   return text.replace(/\s+/g, " ").trim().toLowerCase();
@@ -95,11 +112,25 @@ function isRealDate(value: string): boolean {
   );
 }
 
+/**
+ * A path the validator may read as a source: `brain/...`, `docs/...`, or a file in this repo such
+ * as `packages/core/src/ask.ts` or `package.json`. Relative, no `..`, never build output.
+ */
+export function isRepoSourcePath(value: string): boolean {
+  if (!value || /\s/.test(value)) return false;
+  if (value.startsWith("/") || /^[a-zA-Z]:/.test(value)) return false;
+  const segments = value.split("/");
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return false;
+  if (segments.some((segment) => SOURCE_DENY.has(segment))) return false;
+  if (segments.length === 1) return SINGLE_FILE_RE.test(segments[0]);
+  return true;
+}
+
 /** Split a source into a repo-relative path (without `#anchor`) and the anchor. */
 export function splitFactSource(source: string): { path: string | null; anchor: string | null } {
   const [head, ...rest] = source.split("#");
   const anchor = rest.length > 0 ? rest.join("#") : null;
-  if (!SOURCE_PATH_RE.test(head)) return { path: null, anchor };
+  if (!isRepoSourcePath(head)) return { path: null, anchor };
   return { path: head, anchor };
 }
 
@@ -157,10 +188,12 @@ export function parseFactRecordsFromMarkdown(
     i = cursor - 1;
 
     const quoteRaw = meta.quote ?? "";
-    const quote =
+    // Quotes in the source are written as \" so the line stays one `key: value`.
+    const quote = (
       quoteRaw.length >= 2 && quoteRaw.startsWith('"') && quoteRaw.endsWith('"')
         ? quoteRaw.slice(1, -1)
-        : quoteRaw;
+        : quoteRaw
+    ).replace(/\\"/g, '"');
 
     const record: FactRecord = {
       statement,
@@ -175,6 +208,7 @@ export function parseFactRecordsFromMarkdown(
       path,
       line: statementLine,
     };
+    if (meta.owner !== undefined) record.owner = meta.owner;
     if (meta.supersedes) record.supersedes = meta.supersedes;
     if (meta.retired_on) record.retiredOn = meta.retired_on;
 
@@ -192,7 +226,7 @@ export function parseFactRecordsFromMarkdown(
 
 /** Render one record as a markdown block, in the canonical key order. */
 export function renderFactRecord(record: FactRecord): string {
-  const quote = record.quote;
+  const quote = record.quote.replace(/"/g, '\\"');
   const lines = [
     `- ${record.statement}`,
     "",
@@ -204,6 +238,7 @@ export function renderFactRecord(record: FactRecord): string {
     `  source: ${record.source}`,
     `  quote: "${quote}"`,
   ];
+  if (record.owner) lines.push(`  owner: ${record.owner}`);
   if (record.supersedes) lines.push(`  supersedes: ${record.supersedes}`);
   if (record.retiredOn) lines.push(`  retired_on: ${record.retiredOn}`);
   return `${lines.join("\n")}\n`;
@@ -220,21 +255,39 @@ export function stripFactMetadata(text: string): string {
     .join("\n");
 }
 
-async function sourceText(dir: string, source: string): Promise<string | null> {
+/**
+ * Text of a source file, with fact metadata removed, or `null` when the file is not there.
+ * Exported so the capture command checks a quote exactly the way the validator does.
+ */
+export async function readFactSourceText(dir: string, source: string): Promise<string | null> {
   const { path } = splitFactSource(source);
   if (!path) return null;
   if (isAbsolute(path) || path.includes("..")) return null;
   try {
-    return stripFactMetadata(await readFile(resolve(dir, path), "utf8"));
+    const text = await readFile(resolve(dir, path), "utf8");
+    // Only a facts file can hold the record that cites it, so only there do the metadata lines
+    // have to be dropped. In code and docs a line like `  boost: 1.3` is real content.
+    const factsFile = path.startsWith("brain/facts/") || path.startsWith(INBOX_PREFIX);
+    return factsFile ? stripFactMetadata(text) : text;
   } catch {
     return null;
   }
+}
+
+/** True when `quote` appears in the file the source names. What tier 1 means. */
+export async function quoteIsInSource(dir: string, source: string, quote: string): Promise<boolean> {
+  const text = await readFactSourceText(dir, source);
+  if (text === null) return false;
+  const needle = normalize(quote);
+  if (needle.length < MIN_QUOTE_CHARS) return false;
+  return normalize(text).includes(needle);
 }
 
 function checkRecord(
   record: FactRecord,
   today: string,
   sources: Map<string, string | null>,
+  opts: { inbox?: boolean } = {},
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const at = `${record.path}:${record.line}`;
@@ -298,13 +351,30 @@ function checkRecord(
     push("error", "`retired_on` is only allowed when status is `retired`.");
   }
 
+  const sourcePath = splitFactSource(record.source).path;
   if (!record.source) {
-    push("error", "source is required (a brain/ path or a scheme like `telegram:...`).");
-  } else if (!SOURCE_PATH_RE.test(record.source) && !SOURCE_SCHEME_RE.test(record.source)) {
+    push("error", "source is required (a repo path or a scheme like `telegram:...`).");
+  } else if (!sourcePath && !SOURCE_SCHEME_RE.test(record.source)) {
     push(
       "error",
-      `source \`${record.source}\` must be a brain/ or docs/ path (optionally with #anchor) or a scheme:value ref.`,
+      `source \`${record.source}\` must be a repo path (\`brain/facts/project.md\`, \`packages/core/src/ask.ts\`) or a scheme:value ref.`,
     );
+  }
+
+  if (record.owner !== undefined) {
+    if (!record.owner.trim()) {
+      push("error", "owner is empty; name the person who confirms or approved the fact.");
+    } else if (record.owner.length > MAX_OWNER_CHARS) {
+      push("error", `owner is ${record.owner.length} chars; keep it under ${MAX_OWNER_CHARS}.`);
+    }
+  }
+  // A person is named whenever the validator cannot settle the fact on its own:
+  // pending facts always, and approved facts whose source is not a file it can read.
+  if (record.confidence === "confirm" && !record.owner) {
+    push("error", "a fact waiting for a person names its `owner` (who confirms it).");
+  }
+  if (record.confidence === "confirmed" && !sourcePath && !record.owner) {
+    push("error", "this source is not a file the validator can read, so a confirmed fact names its `owner`.");
   }
 
   if (!record.quote) {
@@ -313,15 +383,35 @@ function checkRecord(
     push("error", `quote is too short to verify (min ${MIN_QUOTE_CHARS} chars).`);
   } else if (record.quote.length > MAX_QUOTE_CHARS) {
     push("error", `quote is ${record.quote.length} chars; keep the cited fragment under ${MAX_QUOTE_CHARS}.`);
-  } else {
-    const sourcePath = splitFactSource(record.source).path;
-    if (sourcePath) {
-      const text = sources.get(sourcePath);
-      if (text === null || text === undefined) {
+  } else if (sourcePath) {
+    const text = sources.get(sourcePath);
+    const isBrainPath = sourcePath.startsWith("brain/") || sourcePath.startsWith("docs/");
+    if (text === null || text === undefined) {
+      if (record.confidence === "confirmed" && !isBrainPath) {
+        push(
+          "error",
+          `source file \`${sourcePath}\` does not exist, so a confirmed fact cannot be checked against it.`,
+        );
+      } else {
         push("warn", `source file \`${sourcePath}\` not found; quote could not be checked.`);
-      } else if (!normalize(text).includes(normalize(record.quote))) {
-        push("error", `quote not found in ${sourcePath}: "${record.quote}".`);
       }
+    } else if (!normalize(text).includes(normalize(record.quote))) {
+      push("error", `quote not found in ${sourcePath}: "${record.quote}".`);
+    }
+  }
+
+  if (opts.inbox) {
+    if (record.confidence !== "confirm") {
+      push(
+        "error",
+        "an inbox fact waits for approval: keep `confidence: confirm` with the [CONFIRM] marker, or move it to brain/facts/ once a person approves it.",
+      );
+    }
+    if (record.status !== "active") {
+      push("error", "an inbox fact must be `active`; supersede or retire it once it lives in brain/facts/.");
+    }
+    if (record.supersedes) {
+      push("error", "an inbox fact cannot supersede a fact; do that when it is promoted into brain/facts/.");
     }
   }
 
@@ -329,8 +419,8 @@ function checkRecord(
 }
 
 /**
- * Validate the provenance format across every markdown file in `brain/facts/`.
- * Legacy bullets (no metadata block) are counted, not failed.
+ * Validate the provenance format across every markdown file in `brain/facts/`, and the pending
+ * records in `brain/_inbox/`. Legacy bullets (no metadata block) are counted, not failed.
  */
 export async function validateFactFormatInDir(
   dir: string,
@@ -338,8 +428,12 @@ export async function validateFactFormatInDir(
 ): Promise<FactFormatReport> {
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
   const files = (await listBrainFiles(dir)).filter((p) => p.startsWith("brain/facts/"));
+  const inboxFiles = (await listBrainFiles(dir)).filter(
+    (p) => p.startsWith(INBOX_PREFIX) && !p.endsWith("/README.md"),
+  );
   const issues: ValidationIssue[] = [];
   const records: FactRecord[] = [];
+  const pending: FactRecord[] = [];
   let legacyBullets = 0;
 
   for (const path of files) {
@@ -349,8 +443,13 @@ export async function validateFactFormatInDir(
     legacyBullets += parsed.legacyBullets;
   }
 
+  for (const path of inboxFiles) {
+    const text = await readBrainFile(dir, path);
+    pending.push(...parseFactRecordsFromMarkdown(path, text).records);
+  }
+
   const byId = new Map<string, FactRecord>();
-  for (const record of records) {
+  for (const record of [...records, ...pending]) {
     if (!record.id) continue;
     const existing = byId.get(record.id);
     if (existing) {
@@ -364,14 +463,17 @@ export async function validateFactFormatInDir(
   }
 
   const sources = new Map<string, string | null>();
-  for (const record of records) {
+  for (const record of [...records, ...pending]) {
     const sourcePath = splitFactSource(record.source).path;
     if (!sourcePath || sources.has(sourcePath)) continue;
-    sources.set(sourcePath, await sourceText(dir, sourcePath));
+    sources.set(sourcePath, await readFactSourceText(dir, sourcePath));
   }
 
   for (const record of records) {
     issues.push(...checkRecord(record, today, sources));
+  }
+  for (const record of pending) {
+    issues.push(...checkRecord(record, today, sources, { inbox: true }));
   }
 
   const supersededBy = new Map<string, FactRecord>();
@@ -426,14 +528,14 @@ export async function validateFactFormatInDir(
   }
 
   const ok = !issues.some((issue) => issue.level === "error");
-  return { ok, issues, records, legacyBullets };
+  return { ok, issues, records, pending, legacyBullets };
 }
 
 /** Convenience wrapper matching the shape the CLI prints for `brain validate`. */
 export async function validateFactFormat(
   dir: string,
   opts: { today?: string } = {},
-): Promise<ValidationResult & { records: FactRecord[] }> {
+): Promise<ValidationResult & { records: FactRecord[]; pending: FactRecord[] }> {
   const report = await validateFactFormatInDir(dir, opts);
-  return { ok: report.ok, issues: report.issues, records: report.records };
+  return { ok: report.ok, issues: report.issues, records: report.records, pending: report.pending };
 }

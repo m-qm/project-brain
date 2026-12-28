@@ -26,6 +26,15 @@ const MAX_SEARCH_HITS = 50;
 const MAX_LINE_CHARS = 240;
 const MAX_READ_CHARS = 100_000;
 
+/** Facts an agent proposed but nobody approved yet. Read by the capture loop, never by search. */
+export const INBOX_PREFIX = "brain/_inbox/";
+export const INBOX_FILE = "brain/_inbox/pending.md";
+
+/** True for the pending-facts inbox, which holds unapproved candidates instead of truth. */
+export function isInboxPath(path: string): boolean {
+  return path.startsWith(INBOX_PREFIX);
+}
+
 function toPosix(path: string): string {
   return path.split(sep).join("/");
 }
@@ -130,12 +139,12 @@ export async function readBrainFile(dir: string, rel: string): Promise<string> {
   return text;
 }
 
-/** Case-insensitive substring search over markdown under `brain/`. */
+/** Case-insensitive substring search over markdown under `brain/`. Skips `brain/_inbox/`: a fact nobody approved is not an answer. */
 export async function searchBrainFiles(dir: string, query: string): Promise<BrainSearchResult> {
   const needle = query.trim().toLowerCase();
   if (!needle) throw new BrainPathError("Search query is empty.");
 
-  const files = await listBrainFiles(dir);
+  const files = (await listBrainFiles(dir)).filter((path) => !isInboxPath(path));
   const hits: BrainSearchHit[] = [];
   for (const path of files) {
     const text = await readBrainFile(dir, path);

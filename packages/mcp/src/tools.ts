@@ -1,6 +1,7 @@
 import {
   buildBriefFromDir,
   evalDraftAgainstDir,
+  isInboxPath,
   listBrainFiles,
   loadBrainInputFromDir,
   readBrainFile,
@@ -46,7 +47,8 @@ export async function brainValidate(args: { dir?: string }): Promise<ToolTextRes
 export async function brainList(args: { dir?: string }): Promise<ToolTextResult> {
   try {
     const root = await resolveBrainDir(args.dir);
-    const files = await listBrainFiles(root);
+    // The inbox is a queue for the owner, not brain content an agent should read.
+    const files = (await listBrainFiles(root)).filter((path) => !isInboxPath(path));
     return ok(JSON.stringify({ dir: root, files }, null, 2));
   } catch (err) {
     return fail(err);

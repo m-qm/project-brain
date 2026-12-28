@@ -30,8 +30,14 @@ import {
   EMPTY_BRAIN_INPUT,
   loadBrainInputFromDir,
   suggestGapFills,
+  captureFacts,
+  listPendingFacts,
+  parseProposals,
+  promoteFact,
+  FACT_CATEGORIES,
   type BrainInput,
   type ExtractScanMode,
+  type FactProposal,
 } from "@agentkbase/core";
 import { observeCommand, summarizeToolInput, summarizeToolPayload } from "@agentkbase/core/observe";
 
@@ -208,6 +214,154 @@ program
       if (!opts.allowDraft) process.exitCode = 2;
     } else {
       console.log(`Ready (${target}). No placeholders, no sample data, nothing open.`);
+    }
+  });
+
+program
+  .command("capture")
+  .description(
+    "Record what an agent learned: facts it can check against the repo enter brain/facts/, the rest wait in brain/_inbox/ for a person",
+  )
+  .option("--dir <path>", "Brain root directory", ".")
+  .option("--from <path>", "JSON file holding one proposal or an array of them")
+  .option("--statement <text>", "One sentence an agent may repeat")
+  .option("--source <path>", "Repo file the statement comes from, or a scheme ref like telegram:2026-12-28T09:47")
+  .option("--quote <text>", "Verbatim words from the source")
+  .option("--category <name>", `One of: ${FACT_CATEGORIES.join(", ")}`)
+  .option("--owner <name>", "Who confirms it (required when the quote cannot be checked)")
+  .option("--file <path>", "Where a verified fact is written (default brain/facts/project.md)")
+  .option("--date <date>", "Date recorded, YYYY-MM-DD (default today)")
+  .option("--json", "Print the full report as JSON")
+  .action(
+    async (
+      opts: {
+        dir: string;
+        from?: string;
+        statement?: string;
+        source?: string;
+        quote?: string;
+        category?: string;
+        owner?: string;
+        file?: string;
+        date?: string;
+        json?: boolean;
+      },
+    ) => {
+      const target = resolve(opts.dir);
+      let proposals: FactProposal[] = [];
+      try {
+        if (opts.from) {
+          proposals = parseProposals(JSON.parse(await readFile(resolve(opts.from), "utf8")));
+        } else if (opts.statement) {
+          proposals = [
+            {
+              statement: opts.statement,
+              source: opts.source ?? "",
+              quote: opts.quote ?? "",
+              category: (opts.category ?? "") as FactProposal["category"],
+              owner: opts.owner,
+              file: opts.file,
+              date: opts.date,
+            },
+          ];
+        } else {
+          console.error("Pass --from <file.json> or --statement/--source/--quote/--category.");
+          process.exitCode = 1;
+          return;
+        }
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+        return;
+      }
+
+      const report = await observeCommand(
+        "brain_capture",
+        { count: proposals.length },
+        () => captureFacts(target, proposals),
+        (value) => ({
+          ok: value.ok,
+          written: value.written.length,
+          pending: value.pending.length,
+          invalid: value.outcomes.filter((outcome) => outcome.kind === "invalid").length,
+        }),
+      );
+
+      if (opts.json) {
+        console.log(JSON.stringify({ dir: target, ...report }, null, 2));
+      } else {
+        for (const outcome of report.outcomes) {
+          const where = outcome.id ? `${outcome.id} ` : "";
+          if (outcome.kind === "written") console.log(`WROTE  ${where}${outcome.path}  ${outcome.statement}`);
+          else if (outcome.kind === "pending") console.log(`INBOX  ${where}${outcome.path}  ${outcome.statement}`);
+          else if (outcome.kind === "duplicate") console.log(`SKIP   ${outcome.statement}  (${outcome.reason})`);
+          else console.log(`ERROR  ${outcome.statement}  (${outcome.reason})`);
+        }
+        const written = report.written.length;
+        const pending = report.pending.length;
+        console.log(
+          `\n${written} written to brain/facts/, ${pending} waiting in brain/_inbox/. Run \`brain validate --dir ${opts.dir}\`.`,
+        );
+      }
+      if (!report.ok) process.exitCode = 1;
+    },
+  );
+
+program
+  .command("inbox")
+  .description("List facts waiting for a person in brain/_inbox/")
+  .option("--dir <path>", "Brain root directory", ".")
+  .option("--json", "Print JSON")
+  .action(async (opts: { dir: string; json?: boolean }) => {
+    const target = resolve(opts.dir);
+    const pending = await listPendingFacts(target);
+    if (opts.json) {
+      console.log(JSON.stringify({ dir: target, count: pending.length, pending }, null, 2));
+      return;
+    }
+    if (pending.length === 0) {
+      console.log("Nothing waiting for approval.");
+      return;
+    }
+    console.log(`${pending.length} fact(s) waiting for approval (${target})\n`);
+    for (const record of pending) {
+      console.log(`${record.id}  ${record.category}  owner: ${record.owner ?? "(missing)"}`);
+      console.log(`  ${record.statement}`);
+      console.log(`  source: ${record.source}`);
+      console.log(`  quote: "${record.quote}"`);
+      console.log("");
+    }
+    console.log("Approve one: brain promote <id> --by <your name>");
+  });
+
+program
+  .command("promote")
+  .description("Approve a pending fact: it leaves brain/_inbox/ and enters brain/facts/")
+  .argument("<id>", "Fact id from brain/_inbox/ (F-0001)")
+  .requiredOption("--by <name>", "The person approving it, recorded as owner")
+  .option("--dir <path>", "Brain root directory", ".")
+  .option("--file <path>", "Where it is written (default brain/facts/project.md)")
+  .option("--json", "Print JSON")
+  .action(async (id: string, opts: { by: string; dir: string; file?: string; json?: boolean }) => {
+    const target = resolve(opts.dir);
+    try {
+      const result = await observeCommand(
+        "brain_promote",
+        { id },
+        () => promoteFact(target, { id, by: opts.by, file: opts.file }),
+        (value) => ({ ok: true, id: value.record.id, path: value.path }),
+      );
+      if (opts.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+      console.log(`Promoted ${result.record.id} to ${result.path}`);
+      console.log(`  ${result.record.statement}`);
+      console.log(`  owner: ${result.record.owner}`);
+      console.log("\nRun `brain validate` before committing.");
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
     }
   });
 

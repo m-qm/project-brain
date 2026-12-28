@@ -5,6 +5,7 @@ import { REQUIRED_ON_DISK } from "./disk.js";
 import { buildClaimsIndex } from "./claims.js";
 import { validateFactFormatInDir } from "./fact-format.js";
 import { listBrainFiles } from "./brain-files.js";
+import { isInboxPath } from "./brain-files.js";
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -89,7 +90,9 @@ export async function validateBrainDir(dir: string): Promise<ValidationResult> {
 
   let openQuestions = 0;
   for (const rel of files) {
-    if (SKIP_FOR_CONTENT.has(rel)) continue;
+    // `brain/_inbox/` holds candidates nobody approved: not truth, and its [CONFIRM] markers are
+    // reported as pending below instead of as open questions.
+    if (SKIP_FOR_CONTENT.has(rel) || isInboxPath(rel)) continue;
     const text = await readFile(join(dir, rel), "utf8");
     const lines = text.split(/\r?\n/);
     const isQuestions = rel === "brain/open-questions.md";
@@ -167,6 +170,13 @@ export async function validateBrainDir(dir: string): Promise<ValidationResult> {
   try {
     const factFormat = await validateFactFormatInDir(dir);
     issues.push(...factFormat.issues);
+    if (factFormat.pending.length > 0) {
+      const n = factFormat.pending.length;
+      issues.push({
+        level: "warn",
+        message: `${n} fact${n === 1 ? "" : "s"} wait in brain/_inbox/ for approval. Run \`brain inbox\` to read them and \`brain promote <id>\` to accept one.`,
+      });
+    }
   } catch {
     issues.push({ level: "warn", message: "Could not check fact provenance blocks." });
   }

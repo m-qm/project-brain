@@ -1,0 +1,67 @@
+{
+  "about": "Questions about this repo, half of them answerable from brain/facts/system.md and half about things the brain genuinely does not contain, where the correct behaviour is to say it does not know. Run with `pnpm eval:system`.",
+  "answerable": [
+    {
+      "q": "How do I run the CLI from the repo root?",
+      "fact": "F-0001",
+      "contains": "node ./packages/cli/dist/index.js"
+    },
+    {
+      "q": "Which command is the gate before a big architecture edit?",
+      "fact": "F-0002",
+      "contains": "pnpm brain validate --dir ."
+    },
+    {
+      "q": "Where does the shared logic live?",
+      "fact": "F-0008",
+      "contains": "packages/core"
+    },
+    {
+      "q": "Can the MCP server write to the brain?",
+      "fact": "F-0010",
+      "contains": "does not write"
+    },
+    {
+      "q": "What does the validator check about a quote?",
+      "fact": "F-0015",
+      "contains": "quote"
+    },
+    {
+      "q": "What does brain capture do with a fact it cannot check?",
+      "fact": "F-0005",
+      "contains": "brain/_inbox/"
+    },
+    {
+      "q": "How does an owner approve a pending fact?",
+      "fact": "F-0006",
+      "contains": "brain promote"
+    },
+    {
+      "q": "Where do queued drafts live?",
+      "fact": "F-0018",
+      "contains": "outside brain/"
+    },
+    {
+      "q": "What exit code does validate use for a draft brain?",
+      "fact": "F-0004",
+      "contains": "code 2"
+    },
+    {
+      "q": "Where do the public learn guides get copied for search?",
+      "fact": "F-0007",
+      "contains": "brain/stories/learn/"
+    }
+  ],
+  "unanswerable": [
+    { "q": "How much does the done-for-you setup cost?", "why": "No price is in the brain; setup is quoted." },
+    { "q": "What is the SLA for draft review?", "why": "Open question in brain/open-questions.md." },
+    { "q": "How many paying customers does Agent KBase have?", "why": "No customer count anywhere in the brain." },
+    { "q": "Which database does the hosted profile use?", "why": "The brain says hosted profiles live on server disk, not which database." },
+    { "q": "How many people work on Agent KBase?", "why": "Team size is not recorded." },
+    { "q": "What is the monthly churn rate?", "why": "No metric of that kind in the brain." },
+    { "q": "When is the mobile app shipping?", "why": "No mobile app is planned or dated anywhere." },
+    { "q": "Which lawyer reviewed the license?", "why": "No legal reviewer is named." },
+    { "q": "What is the refund policy for the kit?", "why": "No refund policy is recorded." },
+    { "q": "How many npm downloads did the CLI have last month?", "why": "No download numbers in the brain." }
+  ]
+}
