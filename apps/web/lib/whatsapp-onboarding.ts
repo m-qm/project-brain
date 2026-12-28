@@ -1,6 +1,7 @@
 /** Digits only, country code included. Empty when the number is not usable. */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { waitlistResendKey } from "@/lib/waitlist-notify";
 export function normalizeMobile(input: string): string {
   const digits = input.replace(/[^\d]/g, "");
   if (digits.length < 8 || digits.length > 15) return "";
@@ -298,6 +299,12 @@ async function resendEmail(
       ...(replyTo ? { reply_to: replyTo } : {}),
     }),
   }).catch(() => undefined);
+  if (!response?.ok) {
+    const detail = response
+      ? `${response.status} ${(await response.text().catch(() => "")).slice(0, 300)}`
+      : "no response";
+    console.error("[onboarding] resend failed", subject, detail);
+  }
   return Boolean(response?.ok);
 }
 
@@ -309,7 +316,7 @@ export async function notifyOnboardingLead(
 ): Promise<{ owner: boolean; lead: boolean }> {
   const sendOwner = which.owner !== false;
   const sendLead = which.lead !== false;
-  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const resendKey = waitlistResendKey();
   const notifyTo = process.env.WAITLIST_NOTIFY_EMAIL?.trim() || "hello@agentkbase.com";
   const from = process.env.RESEND_FROM?.trim() || "Agent KBase <notifications@agentkbase.com>";
   if (!resendKey) return { owner: false, lead: false };
