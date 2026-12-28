@@ -3,6 +3,7 @@ import path from "node:path";
 import { extractBrainFromWebsiteUrl } from "@agentkbase/core";
 import { loadCompanyBrain } from "@/lib/company-brain";
 import { notifyOnboardingLead, type OnboardingSession } from "@/lib/whatsapp-onboarding";
+import { addToLeadIndex, leadKey, leadStoreConfigured, readLead, writeLead, type LeadRecord } from "@/lib/lead-store";
 
 type Locale = "en" | "es";
 
@@ -318,7 +319,8 @@ function chatFile(): string {
   return path.join(dir, "chats.json");
 }
 
-export async function readTelegramChat(from: string): Promise<TelegramChat | null> {
+/** Last resort when no store is connected: /tmp, which Vercel wipes on every cold start. */
+async function readChatFile(from: string): Promise<TelegramChat | null> {
   try {
     const all = JSON.parse(await readFile(chatFile(), "utf8")) as Record<string, TelegramChat>;
     return all[from] ?? null;
@@ -327,7 +329,7 @@ export async function readTelegramChat(from: string): Promise<TelegramChat | nul
   }
 }
 
-export async function writeTelegramChat(chat: TelegramChat): Promise<void> {
+async function writeChatFile(chat: TelegramChat): Promise<void> {
   const file = chatFile();
   await mkdir(path.dirname(file), { recursive: true });
   let all: Record<string, TelegramChat> = {};
@@ -338,6 +340,65 @@ export async function writeTelegramChat(chat: TelegramChat): Promise<void> {
   }
   all[chat.from] = chat;
   await writeFile(file, JSON.stringify(all, null, 2));
+}
+
+/** One record per conversation, holding both the chat state and the lead. */
+export async function readTelegramChat(from: string): Promise<TelegramChat | null> {
+  if (leadStoreConfigured()) {
+    const record = await readLead(leadKey("telegram", from)).catch(() => null);
+    return record ? (record as unknown as TelegramChat) : null;
+  }
+  return readChatFile(from);
+}
+
+export async function writeTelegramChat(
+  chat: TelegramChat,
+  meta?: { profileName?: string; username?: string },
+): Promise<void> {
+  if (!leadStoreConfigured()) {
+    await writeChatFile(chat);
+    return;
+  }
+
+  const key = leadKey("telegram", chat.from);
+  const previous = await readLead(key).catch(() => null);
+  const now = new Date().toISOString();
+  const answers = chat.answers ?? {};
+  const complete = Boolean(answers.name && answers.website && answers.email);
+  const contactable = Boolean(answers.email);
+  const lastUser = [...chat.messages].reverse().find((message) => message.role === "user")?.text ?? "";
+  const lastBot = [...chat.messages].reverse().find((message) => message.role === "assistant")?.text ?? "";
+  const transcript = [...(previous?.transcript ?? [])];
+  if (lastUser && transcript[transcript.length - 1]?.text !== lastUser) {
+    transcript.push({ who: "lead", text: lastUser, at: now });
+    if (lastBot) transcript.push({ who: "bot", text: lastBot, at: now });
+  }
+
+  const record: LeadRecord = {
+    ...(previous ?? {}),
+    ...chat,
+    leadId: key,
+    channel: "telegram",
+    channelUserId: chat.from,
+    username: meta?.username ?? previous?.username,
+    profileName: meta?.profileName ?? previous?.profileName,
+    name: answers.name,
+    website: answers.website,
+    email: answers.email,
+    summary: chat.summary || previous?.summary,
+    firstMessage: previous?.firstMessage ?? lastUser,
+    transcript: transcript.slice(-50),
+    status: complete ? "completo" : contactable ? "contactable" : "conversacion",
+    firstSeenAt: previous?.firstSeenAt ?? now,
+    lastSeenAt: now,
+    notifiedAt: previous?.notifiedAt,
+    leadEmailSentAt: previous?.leadEmailSentAt,
+    research: previous?.research,
+    chat: undefined,
+  };
+
+  await writeLead(record);
+  if (!previous) await addToLeadIndex(key, Date.parse(now));
 }
 
 function knownBlock(chat: TelegramChat): string {
