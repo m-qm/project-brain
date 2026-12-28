@@ -49,6 +49,15 @@ Return JSON only, no markdown:
 {"reply":"...","name":"","website":"","email":"","summary":""}
 Use empty strings when unknown. summary is one line on what they want.`;
 
+/** Any greeting on its own, with or without accents, and with or without the bot's name. */
+const GREETING =
+  /^(?:hola+|holi+s?|buenas(?:\s+(?:d[ií]as|tardes|noches))?|buenos\s+d[ií]as|qu[eé]\s+tal|hi+|hello+|hey+|ey)\b/i;
+
+/** True for "Hola", "hola!", "Buenos días", "hi", "Hello there", "Hey Agent KBase!", with or without accents. */
+export function isGreeting(text: string): boolean {
+  return GREETING.test(text.trim());
+}
+
 /** Language of a real sentence. A name, a site, or an email does not switch the chat. */
 export function detectedLocale(text: string): Locale | null {
   const trimmed = text.trim();
@@ -57,6 +66,7 @@ export function detectedLocale(text: string): Locale | null {
   if (!/\s/.test(trimmed) && cleanLeadWebsite(trimmed)) return null;
 
   const spanish = /[áéíóúñ¿¡]|\b(hola|buenas|gracias|por favor|cómo|cuál|cuándo|también)\b/i;
+  if (isGreeting(trimmed)) return /^(?:hola|holi|buenas|buenos|qu[eé])/i.test(trimmed) ? "es" : "en";
   if (/^(hey|hi|hello)\b/i.test(trimmed)) return "en";
   if (spanish.test(trimmed)) return "es";
   if (/\b(what|when|your|thanks|please|website|email|can't|cannot)\b/i.test(trimmed)) return "en";
@@ -160,7 +170,7 @@ export function scriptLeadReply(locale: Locale, text: string, answers: LeadAnswe
   const question = next ? ask(locale, next) : "";
   const timeline = /timeline|when|fecha|plazo|cu[aá]ndo|how long|date/i.test(text);
   const capability = /what can you|qu[eé] puedes|what do you do|para qu[eé]|for me now/i.test(text);
-  const hello = /^(hi|hello|hey|hola|buenas)\b/i.test(text.trim());
+  const hello = isGreeting(text);
 
   const reply = (() => {
     if (locale === "es") {
