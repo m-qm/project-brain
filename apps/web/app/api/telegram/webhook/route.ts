@@ -25,6 +25,8 @@ export async function POST(req: Request) {
     localeHint: inbound.localeHint,
   });
   await writeTelegramChat(turn.chat);
-  await sendTelegramText(token, inbound.from, turn.reply).catch(() => undefined);
+  await sendTelegramText(token, inbound.from, turn.reply).catch((error) => {
+    console.error("[telegram] send failed", inbound.from, String(error).slice(0, 300));
+  });
   return Response.json({ ok: true });
 }
