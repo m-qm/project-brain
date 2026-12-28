@@ -30,13 +30,13 @@ export function telegramChatUrl(locale: string): string {
 
 type TelegramMessage = {
   text?: string;
-  from?: { id?: number; first_name?: string; language_code?: string };
+  from?: { id?: number; first_name?: string; language_code?: string; username?: string };
   chat?: { id?: number };
 };
 
 export function telegramInbound(
   body: unknown,
-): { from: string; text: string; localeHint?: "en" | "es"; profileName?: string } | null {
+): { from: string; text: string; localeHint?: "en" | "es"; profileName?: string; username?: string } | null {
   const message = (body as { message?: TelegramMessage })?.message;
   const from = message?.from?.id ?? message?.chat?.id;
   const raw = message?.text?.trim() ?? "";
@@ -57,7 +57,9 @@ export function telegramInbound(
     text = payload || (localeHint === "es" ? "Hola Agent KBase!" : "Hey Agent KBase!");
   }
 
-  return { from: String(from), text, localeHint, profileName };
+  const username = (message?.from?.username ?? "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) || undefined;
+
+  return { from: String(from), text, localeHint, profileName, username };
 }
 
 export async function sendTelegramText(token: string, chatId: string, text: string): Promise<void> {
