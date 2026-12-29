@@ -111,13 +111,32 @@ async function walkMarkdown(root: string, dir: string, out: string[]): Promise<v
   }
 }
 
-/** Markdown files under `brain/`, sorted, repo-relative. Symlinks that leave `brain/` are omitted. */
-export async function listBrainFiles(dir: string): Promise<string[]> {
+/**
+ * `brain/drafts/` holds proposals an agent made, not knowledge: no person has
+ * confirmed them. Knowledge reads (brief, search, claims, validate) skip it, so
+ * a pending proposal cannot become a claim, an open question or a status change.
+ */
+export const DRAFTS_DIR = "brain/drafts";
+
+/** True for a repo-relative path inside `brain/drafts/`. */
+export function isDraftPath(rel: string): boolean {
+  return rel === DRAFTS_DIR || rel.startsWith(`${DRAFTS_DIR}/`);
+}
+
+/**
+ * Markdown files under `brain/`, sorted, repo-relative. Symlinks that leave
+ * `brain/` are omitted. Drafts under `brain/drafts/` are left out unless
+ * `includeDrafts` is set; `brain_read` still reads one when asked by path.
+ */
+export async function listBrainFiles(
+  dir: string,
+  opts: { includeDrafts?: boolean } = {},
+): Promise<string[]> {
   const root = await brainRootReal(dir);
   const out: string[] = [];
   await walkMarkdown(root, root, out);
   out.sort();
-  return out;
+  return opts.includeDrafts ? out : out.filter((path) => !isDraftPath(path));
 }
 
 /** Read one file. The resolved real path must stay inside `brain/`. */

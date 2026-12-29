@@ -81,6 +81,37 @@ anyone, and a person confirms anything said to a customer.
 `brain/facts/` still holds the `[CONFIRM]` marker in the bullet, so drafts keep marking it, and
 `brain validate` fails a record where the field and the marker disagree.
 
+## Drafts: the proposal, before the record
+
+An agent that can write through the MCP still never writes a fact. It proposes one, and the
+proposal is a file in `brain/drafts/`, never in `brain/facts/`:
+
+```markdown
+---
+draft: D-20261229T161500-ab12
+status: draft
+created: 2026-12-29T16:15:00Z
+origin: telegram:2026-12-29T10:00
+target: brain/facts/project.md
+category: pricing
+source: docs/offer.md
+quote: "quoted after a call"
+---
+
+- The studio lamp is 180 euros, quoted after a call. [CONFIRM]
+```
+
+A draft carries what the record will need: the statement, the words it came from, the file it
+came from, and the `[CONFIRM]` marker. Drafts are not knowledge. `brain validate`, the brief, the
+claims index, search and `brain_list` all skip `brain/drafts/`, so a pending proposal cannot be
+quoted as a fact, cannot count as an open question, and cannot turn a ready brain into a draft one.
+
+A person's yes is the only thing that moves a draft into `brain/facts/`: `brain_confirm_draft`
+writes the record above with `confidence: confirmed`, a new `id`, and the yes recorded on the
+draft. The write is validated with this format first; if it fails, the facts file is restored and
+the draft stays open. A statement the brain already holds is refused rather than written twice.
+See [packages/mcp/README.md](packages/mcp/README.md).
+
 ## Corrections, forgetting, undo
 
 A correction does not edit a fact in place: it opens a substitution.

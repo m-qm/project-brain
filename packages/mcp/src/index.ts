@@ -3,26 +3,41 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { FACT_CATEGORIES } from "@agentkbase/core";
 import { observeTool } from "@agentkbase/core/observe";
 import {
   brainBrief,
+  brainConfirmDraft,
   brainEval,
   brainList,
+  brainListDrafts,
   brainOpenQuestions,
+  brainProposeFact,
   brainRead,
+  brainRejectDraft,
+  brainRewordDraft,
   brainSearch,
   brainValidate,
 } from "./tools.js";
+import { writeEnabled } from "./write-flag.js";
 
 const server = new McpServer({
   name: "agentkbase",
-  version: "0.1.0",
+  version: "0.2.0",
 });
 
 const readOnly: ToolAnnotations = {
   readOnlyHint: true,
   destructiveHint: false,
   idempotentHint: true,
+  openWorldHint: false,
+};
+
+/** Writes files but never destroys them: nothing is overwritten or deleted. */
+const writesDrafts: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
   openWorldHint: false,
 };
 
@@ -141,6 +156,151 @@ server.registerTool(
   async (args, extra) =>
     observeTool("brain_open_questions", args, extra._meta, () => brainOpenQuestions(args)),
 );
+
+// ---------------------------------------------------------------------------
+// Write tools. Off unless the server is started with BRAIN_WRITE=1 or --write,
+// so an MCP started without the flag is exactly the read-only server it was.
+// ---------------------------------------------------------------------------
+
+const draftRefFields = {
+  id: z
+    .string()
+    .optional()
+    .describe("Draft id, for example D-20261229T161500-ab12. Takes precedence over n."),
+  n: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe("The draft's number in the last brain_list_drafts listing, as a person types it."),
+};
+
+if (writeEnabled()) {
+  server.registerTool(
+    "brain_propose_fact",
+    {
+      title: "Propose a fact",
+      description:
+        "Propose one fact for the brain. Never writes brain/facts/: the proposal lands in brain/drafts/ with the [CONFIRM] marker, the exact words it came from and the file it came from. Nothing becomes knowledge until a person confirms it with brain_confirm_draft. Returns JSON `{ dir, draft, warnings, diff }`.",
+      inputSchema: {
+        dir: dirField,
+        statement: z
+          .string()
+          .describe(
+            "The one sentence an agent may repeat, written as the fact (not as a question). [CONFIRM] is added for you.",
+          ),
+        quote: z
+          .string()
+          .describe(
+            "The exact words from the source that support the statement (6-400 chars, one line). A person will check them.",
+          ),
+        source: z
+          .string()
+          .describe(
+            "Where those words live: a brain/ or docs/ path, optionally with #anchor (brain/facts/project.md#mission), or a ref such as telegram:2026-12-29T10:00, email:<message-id>, call:2026-12-10.",
+          ),
+        category: z
+          .enum([...FACT_CATEGORIES] as [string, ...string[]])
+          .describe("What kind of fact this is."),
+        origin: z
+          .string()
+          .optional()
+          .describe(
+            "The file or conversation the proposal came from, when that is not the source. Defaults to source.",
+          ),
+        target: z
+          .string()
+          .optional()
+          .describe("Facts file to write to on confirmation. Defaults to brain/facts/project.md."),
+      },
+      annotations: writesDrafts,
+    },
+    async (args, extra) =>
+      observeTool("brain_propose_fact", args, extra._meta, () => brainProposeFact(args)),
+  );
+
+  server.registerTool(
+    "brain_list_drafts",
+    {
+      title: "List drafts",
+      description:
+        "List the pending drafts, numbered from 1. The numbers are the ones a person types: ver N, ok N, no N, cambia N <texto nuevo>, and a new listing renumbers. Returns JSON `{ dir, status, count, drafts[] }`.",
+      inputSchema: {
+        dir: dirField,
+        status: z
+          .enum(["draft", "confirmed", "rejected"])
+          .optional()
+          .describe("Which drafts to list. Default draft (pending). Only pending drafts are numbered."),
+      },
+      annotations: readOnly,
+    },
+    async (args, extra) =>
+      observeTool("brain_list_drafts", args, extra._meta, () => brainListDrafts(args)),
+  );
+
+  server.registerTool(
+    "brain_confirm_draft",
+    {
+      title: "Confirm a draft into a fact",
+      description:
+        "Turn one draft into a fact, and only after the owner's explicit yes. Validates with the same validator as `brain validate`, refuses a statement the brain already holds, never edits an existing fact, and returns a diff of what changed. Writes the file and stops: it does not run git or commit. Use dryRun first to show the owner the diff.",
+      inputSchema: {
+        dir: dirField,
+        ...draftRefFields,
+        approvedBy: z
+          .string()
+          .describe(
+            "Who said yes, with the channel and time: `owner, Telegram 2026-12-29 16:20`. Never call this tool without that yes; this field is the only record of it.",
+          ),
+        statement: z
+          .string()
+          .optional()
+          .describe("The confirmed wording, when the owner changed it. Defaults to the draft's."),
+        dryRun: z
+          .boolean()
+          .optional()
+          .describe("Return the diff and the record that would be written, without writing."),
+      },
+      annotations: writesDrafts,
+    },
+    async (args, extra) =>
+      observeTool("brain_confirm_draft", args, extra._meta, () => brainConfirmDraft(args)),
+  );
+
+  server.registerTool(
+    "brain_reword_draft",
+    {
+      title: "Reword a draft",
+      description:
+        "Replace the wording of a pending draft (cambia N <texto nuevo>) and show it again. Only the draft changes; nothing is written to brain/facts/.",
+      inputSchema: {
+        dir: dirField,
+        ...draftRefFields,
+        statement: z.string().describe("The new wording. The [CONFIRM] marker stays on the draft."),
+      },
+      annotations: writesDrafts,
+    },
+    async (args, extra) =>
+      observeTool("brain_reword_draft", args, extra._meta, () => brainRewordDraft(args)),
+  );
+
+  server.registerTool(
+    "brain_reject_draft",
+    {
+      title: "Drop a draft",
+      description:
+        "Drop a pending draft (no N). It is marked rejected and kept for the record; nothing is written to brain/facts/.",
+      inputSchema: {
+        dir: dirField,
+        ...draftRefFields,
+        reason: z.string().optional().describe("Why it was dropped, in the owner's words."),
+      },
+      annotations: writesDrafts,
+    },
+    async (args, extra) =>
+      observeTool("brain_reject_draft", args, extra._meta, () => brainRejectDraft(args)),
+  );
+}
 
 const transport = new StdioServerTransport();
 await server.connect(transport);

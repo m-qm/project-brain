@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.m-qm/agentkbase",
   "title": "Agent KBase",
-  "description": "Read-only MCP server for an Agent KBase brain: the facts your agents read before they act.",
-  "version": "0.1.5",
+  "description": "MCP server for an Agent KBase brain: the facts your agents read before they act, plus fact proposals a person confirms.",
+  "version": "0.2.0",
   "websiteUrl": "https://agentkbase.com",
   "repository": {
     "url": "https://github.com/m-qm/project-brain",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "@agentkbase/mcp",
-      "version": "0.1.5",
+      "version": "0.2.0",
       "transport": {
         "type": "stdio"
       },
@@ -21,6 +21,11 @@
         {
           "name": "BRAIN_DIR",
           "description": "Repo root that contains brain/. Defaults to the working directory; the server walks up to 8 parent directories until brain/AGENTS.md exists.",
+          "isRequired": false
+        },
+        {
+          "name": "BRAIN_WRITE",
+          "description": "Set to 1 to enable the write tools (propose a fact, list drafts, confirm, reword, reject). Off by default: without it the server is read-only.",
           "isRequired": false
         }
       ]

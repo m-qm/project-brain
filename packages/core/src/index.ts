@@ -26,6 +26,8 @@ export { factsTextFromBrainInput } from "./facts-from-input.js";
 export { evalDraftAgainstBrainInput } from "./eval-from-input.js";
 export {
   BrainPathError,
+  DRAFTS_DIR,
+  isDraftPath,
   listBrainFiles,
   normalizeBrainRel,
   readBrainFile,
@@ -49,6 +51,14 @@ export {
   type ClaimStatus,
 } from "./claims.js";
 export { buildBriefFromDir } from "./brief-from-dir.js";
+export {
+  DRAFT_COMMANDS_HELP,
+  draftCommandHelp,
+  parseDraftCommand,
+  unknownPositionReply,
+  type DraftCommand,
+  type DraftCommandLocale,
+} from "./draft-commands.js";
 export {
   FACT_CATEGORIES,
   parseFactRecordsFromMarkdown,

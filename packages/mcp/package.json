@@ -1,11 +1,11 @@
 {
   "name": "@agentkbase/mcp",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "mcpName": "io.github.m-qm/agentkbase",
-  "description": "Read-only MCP server for an Agent KBase brain/ directory",
+  "description": "MCP server for an Agent KBase brain/ directory: read tools, plus propose-and-confirm fact writing behind BRAIN_WRITE=1",
   "homepage": "https://agentkbase.com",
   "bugs": "https://github.com/m-qm/project-brain/issues",
-  "keywords": ["agent", "cursor", "mcp", "knowledge-base", "brain"],
+  "keywords": ["agent", "cursor", "mcp", "knowledge-base", "brain", "facts"],
   "type": "module",
   "files": ["dist"],
   "publishConfig": {

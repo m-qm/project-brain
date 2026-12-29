@@ -15,7 +15,7 @@ Read, in order:
 
 * Do not state prices, SLAs, rankings, or customer outcomes not listed in `brain/facts/`.
 * Public marketing copy must pass the same bar as customers: `brain eval` / company-brain five checks.
-* Git is the write path for product truth. MCP does not write `brain/`. Remote hosted profiles export to wizard/`brain.zip`.
+* Git is the write path for product truth. The MCP server proposes facts into `brain/drafts/` (only when started with `BRAIN_WRITE=1`) and writes `brain/facts/` only after the owner confirms a draft; it never commits. Remote hosted profiles export to wizard/`brain.zip`.
 * Operator strategy (competitors, pricing experiments) lives outside this repo; do not present it as shipped product.
 
 ## Commands

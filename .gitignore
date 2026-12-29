@@ -35,3 +35,6 @@ scripts/company-brain-skeleton.mjs
 .engram/
 .env*
 !apps/web/.env.example
+
+# Draft listing order: state, not knowledge.
+brain/drafts/.listing.json
