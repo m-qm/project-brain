@@ -123,7 +123,8 @@ export function renderRoleTable(rows: RoleRow[]): string {
   return [
     "# Who can do what",
     "",
-    "Roles for this brain. The file is versioned in git, so a change here is a commit someone reviews.",
+    "Roles for this brain. In a private brain this file is versioned in git, so a change here is a commit someone reviews;",
+    "in a brain in a public repository it stays on the machine (copy access.example.md) because the ids are real people.",
     "",
     "* `reader` searches and reads.",
     "* `editor` also proposes a draft, and rewording one.",
