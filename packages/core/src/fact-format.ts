@@ -69,7 +69,7 @@ const BULLET_RE = /^(\*|-)\s+(.*)$/;
 const HEADING_RE = /^(#{1,6})\s+(.+)$/;
 const META_RE = /^\s{2,}([a-z][a-z0-9_]*)\s*:\s*(.*)$/;
 const CONFIRM_RE = /\[(?:CONFIRM|CONFIRMAR)\]/i;
-const SOURCE_PATH_RE = /^(?:[A-Za-z0-9._-]+\/)+[A-Za-z0-9._-]+\.[A-Za-z0-9]+$/;
+const SOURCE_PATH_RE = /^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]*\.[A-Za-z0-9._-]+$/;
 const SOURCE_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\S+$/;
 
 const REQUIRED_KEYS = ["id", "date", "category", "confidence", "status", "source", "quote"] as const;

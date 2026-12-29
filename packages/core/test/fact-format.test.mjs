@@ -175,6 +175,21 @@ test("a quote that is not in the code file it cites is an error", async () => {
   assert.ok(errors.some((e) => /quote not found in packages\/core\/src\/queue\.ts/.test(e.message)));
 });
 
+test("a source can be a file at the root of the repo", async () => {
+  const { errors } = await errorsFor(
+    [
+      block({
+        statement: "The CLI runs from the repo root through the pnpm brain script.",
+        source: "package.json",
+        quote: '"brain": "node ./packages/cli/dist/index.js"',
+      }),
+    ],
+    { extra: {} },
+  );
+  // package.json is the real one at the repo root, so the quote resolves there.
+  assert.deepEqual(errors, []);
+});
+
 test("a source path cannot climb out of the repo", async () => {
   const { errors } = await errorsFor([block({ source: "docs/../../etc/passwd.md" })]);
   assert.ok(errors.some((e) => /must stay inside the repo/.test(e.message)));
