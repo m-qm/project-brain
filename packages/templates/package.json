@@ -1,6 +1,6 @@
 {
   "name": "@agentkbase/templates",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Embedded markdown templates for Agent KBase brain packs (@agentkbase/core)",
   "homepage": "https://agentkbase.com",
   "bugs": "https://github.com/m-qm/project-brain/issues",
