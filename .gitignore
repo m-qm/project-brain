@@ -35,3 +35,11 @@ scripts/company-brain-skeleton.mjs
 .engram/
 .env*
 !apps/web/.env.example
+
+# Draft listing order: state, not knowledge.
+brain/drafts/.listing.json
+
+# The real role table carries ids, and this repository is public. Copy
+# brain/access.example.md into brain/access.md and keep it on your machine.
+# A private client brain can version the real table instead.
+brain/access.md

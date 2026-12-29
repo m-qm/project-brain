@@ -1,5 +1,6 @@
 import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { ROLES_EXAMPLE_FILE, ROLES_FILE } from "./roles.js";
 
 /** Thrown when a path leaves `brain/` or the query cannot be run. */
 export class BrainPathError extends Error {
@@ -111,13 +112,43 @@ async function walkMarkdown(root: string, dir: string, out: string[]): Promise<v
   }
 }
 
-/** Markdown files under `brain/`, sorted, repo-relative. Symlinks that leave `brain/` are omitted. */
-export async function listBrainFiles(dir: string): Promise<string[]> {
+/**
+ * Two things under `brain/` are not knowledge:
+ *
+ * - `brain/drafts/` holds proposals an agent made, which no person has confirmed.
+ * - `brain/access.md` is the role table: who may read, propose and confirm
+ *   (`brain/access.example.md` is the shape to copy from).
+ *
+ * Knowledge reads (brief, search, claims, validate) skip both, so a pending
+ * proposal cannot become a claim, an open question or a status change, and the
+ * role table cannot be answered as a fact about the business.
+ */
+export const DRAFTS_DIR = "brain/drafts";
+
+/** True for a repo-relative path inside `brain/drafts/`. */
+export function isDraftPath(rel: string): boolean {
+  return rel === DRAFTS_DIR || rel.startsWith(`${DRAFTS_DIR}/`);
+}
+
+/** True for a path that is configuration rather than knowledge. */
+export function isNonKnowledgePath(rel: string): boolean {
+  return isDraftPath(rel) || rel === ROLES_FILE || rel === ROLES_EXAMPLE_FILE;
+}
+
+/**
+ * Markdown files under `brain/`, sorted, repo-relative. Symlinks that leave
+ * `brain/` are omitted. Drafts and the role table are left out unless
+ * `includeNonKnowledge` is set; `brain_read` still reads one when asked by path.
+ */
+export async function listBrainFiles(
+  dir: string,
+  opts: { includeNonKnowledge?: boolean } = {},
+): Promise<string[]> {
   const root = await brainRootReal(dir);
   const out: string[] = [];
   await walkMarkdown(root, root, out);
   out.sort();
-  return out;
+  return opts.includeNonKnowledge ? out : out.filter((path) => !isNonKnowledgePath(path));
 }
 
 /** Read one file. The resolved real path must stay inside `brain/`. */

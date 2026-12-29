@@ -30,8 +30,13 @@ test("brief and validate read the example brain", async () => {
 
   const validation = await brainValidate({ dir: example });
   const parsed = JSON.parse(validation.content[0].text);
-  assert.equal(parsed.ok, true);
-  assert.deepEqual(parsed.issues, []);
+  // The example ships two open [CONFIRM] questions, so it validates without
+  // errors but is not "ready" until someone answers them.
+  assert.equal(parsed.status, "draft");
+  assert.deepEqual(
+    parsed.issues.filter((issue) => issue.level === "error"),
+    [],
+  );
 });
 
 test("brain_read rejects a path outside brain/", async () => {
@@ -80,7 +85,10 @@ test("stdio server answers brain_brief and brain_validate", async () => {
     assert.equal(validationText?.type, "text");
     if (validationText?.type === "text") {
       const parsed = JSON.parse(validationText.text);
-      assert.equal(parsed.ok, true);
+      assert.deepEqual(
+        parsed.issues.filter((issue) => issue.level === "error"),
+        [],
+      );
     }
   } finally {
     await client.close();

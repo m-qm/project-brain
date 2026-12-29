@@ -25,7 +25,7 @@ npx @agentkbase/cli quickstart
 |---------|-----|------|
 | `@agentkbase/cli` | [package](https://www.npmjs.com/package/@agentkbase/cli) | `brain` CLI (`setup`, `validate`, `brief`, `extract-url`) |
 | `@agentkbase/core` | [package](https://www.npmjs.com/package/@agentkbase/core) | pack, validate, brief, zip, URL extract (used by CLI, MCP, and web) |
-| `@agentkbase/mcp` | [package](https://www.npmjs.com/package/@agentkbase/mcp) | read-only MCP (`brain_brief`, `brain_validate`, `brain_read`) |
+| `@agentkbase/mcp` | [package](https://www.npmjs.com/package/@agentkbase/mcp) | MCP over stdio: reads the brain, and proposes facts a person confirms (`BRAIN_WRITE=1`) — [README](packages/mcp/README.md) |
 
 Optional Langfuse traces: set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` on the CLI or MCP process. Spans record the call, pass or fail, issue codes, and paths. Fact and draft text stays local unless `LANGFUSE_TRACE_CONTENT=1`. See [Eval and routing](apps/web/public/learn/advanced/eval-and-routing.md).
 | `@agentkbase/templates` | [package](https://www.npmjs.com/package/@agentkbase/templates) | embedded markdown templates (dependency of core) |
@@ -104,7 +104,7 @@ Then open [http://localhost:3000](http://localhost:3000) or [https://agentkbase.
 | [packages/core](packages/core) | `@agentkbase/core` — validate, pack, brief, zip |
 | [packages/templates](packages/templates) | `@agentkbase/templates` |
 | [packages/cli](packages/cli) | `@agentkbase/cli` — `brain` binary |
-| [packages/mcp](packages/mcp) | `@agentkbase/mcp` — read-only stdio MCP |
+| [packages/mcp](packages/mcp) | `@agentkbase/mcp` — stdio MCP: read tools, plus draft-and-confirm writes behind a flag |
 | [apps/web](apps/web) | landing + wizard |
 | [examples/fictional-saas-brain](examples/fictional-saas-brain) | sample brain |
 
