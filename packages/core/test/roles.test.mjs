@@ -3,6 +3,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   ROLES_FILE,
   applyRoleChange,
@@ -117,6 +118,20 @@ test("a change that says nothing new writes nothing", () => {
 test("a malformed identity is refused", () => {
   assert.match(applyRoleChange([], { identity: "Mireia", role: "owner" }).error, /must look like/);
   assert.match(applyRoleChange([], { identity: "telegram:1" }).error, /role must be one of/);
+});
+
+test("the example table this repo ships parses, and keeps the local machine an owner", async () => {
+  const repo = fileURLToPath(new URL("../../../", import.meta.url));
+  const parsed = parseRoleTable(await readFile(join(repo, "brain/access.example.md"), "utf8"));
+  assert.deepEqual(parsed.problems, []);
+  const owners = parsed.rows.filter((row) => row.role === "owner").map((row) => row.identity);
+  assert.deepEqual(owners.sort(), ["mcp:local", "telegram:000000000"]);
+  assert.ok(parsed.rows.some((row) => row.role === "editor"), "the example shows all three roles");
+  for (const row of parsed.rows) {
+    if (row.identity.startsWith("telegram:")) {
+      assert.match(row.identity, /^telegram:0+$/, "the example must use a placeholder, never a real id");
+    }
+  }
 });
 
 test("the table round-trips through disk", async () => {

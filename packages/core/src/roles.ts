@@ -26,6 +26,13 @@ export type Role = (typeof ROLES)[number];
 /** Where the table lives, repo-relative. */
 export const ROLES_FILE = "brain/access.md";
 
+/**
+ * The shape to copy from. A brain in a public repository keeps the real table
+ * out of git and this file in it; a private client brain can version the real
+ * table instead.
+ */
+export const ROLES_EXAMPLE_FILE = "brain/access.example.md";
+
 /** Identity of the process that runs the server when the transport says nothing. */
 export const LOCAL_IDENTITY = "mcp:local";
 

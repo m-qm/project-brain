@@ -224,6 +224,37 @@ test("the role table is not knowledge", async () => {
   assert.equal(search.hits.length, 0);
 });
 
+test("a table with both rows: both are owners, and anyone else is a reader", async () => {
+  const root = await makeBrain();
+  await writeRoles(root, [
+    ["telegram:000000000", "owner", "the owner"],
+    ["mcp:local", "owner", "the machine that runs the MCP"],
+  ]);
+
+  const byTelegram = json(await as("telegram:000000000", () => brainListRoles({ dir: root })));
+  assert.deepEqual(byTelegram.you, { identity: "telegram:000000000", role: "owner", source: "table" });
+
+  const byMachine = json(await as(undefined, () => brainListRoles({ dir: root })));
+  assert.deepEqual(byMachine.you, { identity: "mcp:local", role: "owner", source: "table" });
+  assert.equal(byMachine.rows.length, 2);
+
+  const proposed = json(await as(undefined, () => brainProposeFact({ dir: root, ...proposal })));
+  assert.equal(proposed.ok, true, "the machine that runs the MCP keeps the writing it had");
+  const confirmed = json(await as("telegram:000000000", () => brainConfirmDraft({ dir: root, id: proposed.draft.id })));
+  assert.equal(confirmed.ok, true, "and the owner on Telegram can confirm");
+  assert.match(await readFile(join(root, `brain/drafts/${proposed.draft.id}.md`), "utf8"), /approved_by: telegram:000000000/);
+
+  // No BRAIN_ACTOR is not "no identity": it is the local machine, mcp:local,
+  // which the table lists as an owner. A stranger is an identity with no row.
+  for (const stranger of ["telegram:999", "web:nobody@example.com"]) {
+    const other = json(await as(stranger, () => brainListRoles({ dir: root })));
+    assert.equal(other.you.role, "reader", `${stranger} must fall to reader`);
+    const attempt = json(await as(stranger, () => brainProposeFact({ dir: root, ...proposal })));
+    assert.equal(attempt.ok, false);
+    assert.equal(attempt.reason, "forbidden");
+  }
+});
+
 test("the identity comes from the process, and a reader there cannot write", async () => {
   const root = await makeBrain();
   await writeRoles(root, [["telegram:601334941", "editor", "Mireia"], ["mcp:local", "owner", ""]]);

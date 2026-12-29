@@ -61,15 +61,17 @@ Writing is a role, not a switch. Three roles, the smallest set that covers the j
 | `editor` | also propose a draft, and reword one. |
 | `owner` | also confirm or reject a draft, and change this table. |
 
-The table is `brain/access.md`, versioned in git, so a change of access is a commit someone reviews and can revert. An identity is whatever the transport can vouch for, as `scheme:value`: `telegram:601334941`, `web:someone@example.com`, `mcp:local`.
+The table is `brain/access.md`, in the brain. An identity is whatever the transport can vouch for, as `scheme:value`: `telegram:601334941`, `web:someone@example.com`, `mcp:local`.
 
 ```markdown
-| identity              | role   | note                          |
-| --------------------- | ------ | ----------------------------- |
-| telegram:601334941    | owner  | Mireia                        |
-| web:ana@example.com   | editor | agency drafts                 |
-| mcp:local             | owner  | the machine that runs the MCP |
+| identity                | role   | note                          |
+| ----------------------- | ------ | ----------------------------- |
+| telegram:000000000      | owner  | the owner, their Telegram id  |
+| web:persona@example.com | editor | someone who proposes          |
+| mcp:local               | owner  | the machine that runs the MCP |
 ```
+
+**Where the file lives depends on the brain.** In a brain in a public repository, `brain/access.md` stays out of git (this repo gitignores it) because the ids are real people; the shape ships as `brain/access.example.md`, so the first step is `cp brain/access.example.md brain/access.md` and put the real ids in. In a private client brain, version the real table: the history of who could write is exactly what you want to keep. Either way the server reads `brain/access.md` and nothing else.
 
 * **No row, or no identity, is a reader.** Access is never granted by leaving a row out.
 * **No table at all** means the identity that started the process (`BRAIN_ACTOR`, `mcp:local` by default) is the only owner, so a brain on one machine keeps working without a table.
@@ -151,7 +153,8 @@ The parser lives in `@agentkbase/core` (`parseDraftCommand`), so a transport can
 brain/drafts/
   D-20261229T161500-ab12.md   one proposal, with [CONFIRM] and its provenance
   .listing.json               the order of the last listing (gitignored)
-brain/access.md               the role table: commit it, it is the record of who can do what
+brain/access.md               the role table (gitignored in this public repo)
+brain/access.example.md       the shape to copy it from
 ```
 
 A draft is front matter plus the bullet a person reads:
@@ -175,7 +178,7 @@ quote: "quoted after a call"
 - The studio lamp is 180 euros, quoted after a call. [CONFIRM]
 ```
 
-`brain/drafts/` is deliberately not knowledge: `brain_list`, `brain_search`, `brain_read`, `brain_eval`, the claims index, the brief and `brain validate` all skip it, so a pending proposal cannot be quoted as a fact, cannot become an open question, and cannot turn a ready brain into a draft one. The same goes for `brain/access.md`: it is configuration, not something about the business. Confirm a draft and the same content moves into `brain/facts/`, where every read tool sees it.
+`brain/drafts/` is deliberately not knowledge: `brain_list`, `brain_search`, `brain_read`, `brain_eval`, the claims index, the brief and `brain validate` all skip it, so a pending proposal cannot be quoted as a fact, cannot become an open question, and cannot turn a ready brain into a draft one. The same goes for `brain/access.md` and its example: they are configuration, not something about the business. Confirm a draft and the same content moves into `brain/facts/`, where every read tool sees it.
 
 ## Not in this version
 

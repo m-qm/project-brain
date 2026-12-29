@@ -55,6 +55,7 @@ export { buildBriefFromDir } from "./brief-from-dir.js";
 export {
   LOCAL_IDENTITY,
   ROLES,
+  ROLES_EXAMPLE_FILE,
   ROLES_FILE,
   applyRoleChange,
   canConfirm,

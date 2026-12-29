@@ -1,6 +1,6 @@
 import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { ROLES_FILE } from "./roles.js";
+import { ROLES_EXAMPLE_FILE, ROLES_FILE } from "./roles.js";
 
 /** Thrown when a path leaves `brain/` or the query cannot be run. */
 export class BrainPathError extends Error {
@@ -116,7 +116,8 @@ async function walkMarkdown(root: string, dir: string, out: string[]): Promise<v
  * Two things under `brain/` are not knowledge:
  *
  * - `brain/drafts/` holds proposals an agent made, which no person has confirmed.
- * - `brain/access.md` is the role table: who may read, propose and confirm.
+ * - `brain/access.md` is the role table: who may read, propose and confirm
+ *   (`brain/access.example.md` is the shape to copy from).
  *
  * Knowledge reads (brief, search, claims, validate) skip both, so a pending
  * proposal cannot become a claim, an open question or a status change, and the
@@ -131,7 +132,7 @@ export function isDraftPath(rel: string): boolean {
 
 /** True for a path that is configuration rather than knowledge. */
 export function isNonKnowledgePath(rel: string): boolean {
-  return isDraftPath(rel) || rel === ROLES_FILE;
+  return isDraftPath(rel) || rel === ROLES_FILE || rel === ROLES_EXAMPLE_FILE;
 }
 
 /**
