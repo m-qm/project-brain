@@ -1,0 +1,235 @@
+# Agent KBase
+
+> A folder of checkable facts about one business, kept as Markdown in that business's own git. An agent reads it before it writes or answers for the business.
+> Answer from what the owner confirmed, not from what a model remembers about the industry. Anything unconfirmed is marked [CONFIRM] and gets asked, not guessed.
+> Open source (MIT): the `brain` CLI, a read-only MCP server over `brain/`, and the web app at https://agentkbase.com.
+
+Who this is for: an agent working in a repo or a client project that has a `brain/` folder. You are writing copy, answering a client question, drafting a proposal, filling in an application. The owner is a studio, a shop or a small consultancy with a public site and no marketing team.
+
+If the project has no `brain/` folder, there is nothing here to read. Scaffold one with `brain setup` (below) or point the person at https://agentkbase.com.
+
+## When to use it
+
+- Before you state a price, a delivery date, a client name, a result, a stack, or a claim about what the business does.
+- Before anything goes public: a page, a post, a caption, an email to a client.
+- When someone asks what the business sells, to whom, or how an engagement runs.
+- When you need to know whether something shipped, is planned, or is still an open question.
+
+## When not to use it
+
+- As general world knowledge. It holds one business, not its industry.
+- As conversation memory. Decisions across chats are Engram's job, not this folder's.
+- As a place to publish. It is the source; the site or the channel is the output.
+- As a fuzzy search engine. "Close enough" text is not a fact.
+- To write. The MCP server is read-only; facts change in git, with a human yes.
+
+## Commands
+
+Install (Node 20 or newer):
+
+```bash
+npm install -g @agentkbase/cli
+```
+
+A real run, for a studio with a public site:
+
+```bash
+brain setup ./studio -n "Studio name" --url https://studio.example
+brain validate --dir ./studio
+brain brief --dir ./studio
+brain search "setup fee" --dir ./studio
+```
+
+What each command gives you, and what to do with it:
+
+| Command | What it does | What you do with it |
+|---------|--------------|---------------------|
+| `brain setup [dir] -n <name> [--url <site>]` | Writes `brain/` (AGENTS.md, facts/, stories/, open-questions.md), `.cursor/rules/project-brain.mdc`, and optionally `.engram/config.json`. With `--url` it drafts facts from the public site. | Review `brain/facts/project.md` and `brain/open-questions.md` before you trust any of it. A draft from a website is not confirmed. |
+| `brain validate --dir .` | Checks required files, leftover placeholders, sample data, and open `[CONFIRM]` items. | Exit `0` ready, `2` draft (open questions only, `--allow-draft` turns that into `0`), `1` failed. A draft folder is not ready for agents. |
+| `brain brief --dir .` | Prints the token-bounded context pack: AGENTS.md, project facts, open questions, story index. | Read this first, or paste it into your context. It is the intended entry point. |
+| `brain search "<terms>" --dir .` | Ranked claims from `brain/facts/` and `brain/open-questions.md`, then other markdown hits. Case-insensitive substring, 50 hits at most. `--json` for scores and paths. | Use the path and line it returns to read the whole file. A claim flagged `[CONFIRM]` is still a question. |
+| `brain ask "<question>" --dir .` | Plan, evidence, gaps and loops as JSON. No model call. | Read `gaps` and `decision`. Non-zero exit means it did not pass: do not answer as if it had. |
+| `brain eval --dir . --text "<draft>"` | Checks a draft against `brain/facts/`. Default check is invented prices. `--all` runs the five pre-publish checks (offer, proof, title, sources, CTA). `--file` for a file, `--article` to treat the draft as a caption. | Fix every issue before publishing. Nothing is written or published by this command. |
+| `brain claims --dir .` | Lists parsed fact bullets with their `[CONFIRM]` flags. | A quick map of what the folder actually claims. |
+| `brain extract-url <url> --init <dir>` | Drafts a brain from a public website. | Same warning as `--url` above: review before use. |
+
+The commands that read an existing folder take `--dir`, which defaults to the current directory. `brain setup` takes the folder as its argument.
+
+## The MCP server (read-only)
+
+`@agentkbase/mcp` is a local stdio server over `brain/`. It exposes the same brief and validation as the CLI, plus list, read, search, eval and open questions. Every tool is marked read-only: it cannot create, edit or delete a fact.
+
+Tools: `brain_brief`, `brain_validate`, `brain_list`, `brain_read`, `brain_search`, `brain_eval`, `brain_open_questions`.
+
+Configure it in any client that takes a command and arguments. In Cursor, merge this into `.cursor/mcp.json` and leave your other servers in place:
+
+```json
+{
+  "mcpServers": {
+    "agentkbase": {
+      "command": "npx",
+      "args": ["-y", "@agentkbase/mcp"]
+    }
+  }
+}
+```
+
+The server uses the working directory when it contains `brain/AGENTS.md`; otherwise it checks `BRAIN_DIR` and walks up to 8 parent directories. Pass `dir` on a tool call when the brain lives elsewhere.
+
+`brain_read` rejects `..`, absolute paths and symlinks that resolve outside `brain/`. `brain_list` and `brain_search` leave those symlinks out.
+
+There is also a hosted MCP endpoint for owners who start in Claude without the CLI (Streamable HTTP at https://agentkbase.com/mcp, bearer key from the owner, tools `scan_business_website`, `get_what_we_can_claim`, `check_draft_before_publish`). It is separate from the local server and needs a key you cannot get on your own. Do not try to use it unless the owner hands you one.
+
+## Rules
+
+These come from `brain/AGENTS.md` in the folder itself. Read that file before you act; it can be stricter than this page.
+
+1. Do not state a price, SLA, ranking, client name or result that is not in `brain/facts/`.
+2. `[CONFIRM]` means a person has not approved it. Put the marker where the missing value goes in your draft and ask the person. Do not resolve it yourself.
+3. `brain/open-questions.md` is not facts. Do not answer from it; ask.
+4. Git is the write path. A fact changes in `brain/facts/*.md`, with the owner's yes, then `brain validate` and `brain eval` again. The MCP and the hosted tools never write `brain/`.
+5. No similarity answers. If the folder does not say it, the answer is "not confirmed", not "probably".
+6. Public copy gets the same bar as a customer answer: `brain eval --all` before it goes out.
+7. Operator strategy (competitors, pricing experiments, roadmap) is not product truth. Do not present it as shipped.
+
+## When the brain does not have the answer
+
+1. Search before you conclude: `brain search "<terms>" --dir .` (or `brain_search`), then read `brain/open-questions.md` and the closest file in `brain/facts/`.
+2. Open question: do not answer it. Draft it with `[CONFIRM]` where the missing value goes, and ask the person one clear question.
+3. Nothing at all: say you do not know, name the fact that would settle it, and ask. Do not fill the gap from general knowledge, from another company's site, or from a similar client's facts.
+4. The answer is durable: it belongs in `brain/facts/<topic>.md` as a bullet with its provenance block (id, date, category, confidence, status, source, quote) and the owner's confirmation, then `brain validate` and a commit. `FACT-FORMAT.md` has the exact fields and what the validator checks.
+
+## Links
+
+- Site: https://agentkbase.com (Spanish: https://agentkbase.com/es)
+- Source, CLI, MCP, issues: https://github.com/m-qm/project-brain
+- First brain in 15 minutes: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/01-first-brain.md
+- Facts vs stories: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/02-facts-vs-stories.md
+- Open questions: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/03-open-questions.md
+- MCP in a client: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/10-mcp.md
+- Fact format and validator: https://github.com/m-qm/project-brain/blob/main/FACT-FORMAT.md
+- How the pieces fit: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/15-architecture.md
+- Spanish guides: https://github.com/m-qm/project-brain/blob/main/apps/web/public/es/learn/01-first-brain.md
+
+## Status
+
+Beta, onboarding the first customers. Setup is quoted after a start call; there is no public price. The public Telegram chat can qualify a lead and describe a public page; it does not publish. Auto-publish connectors are not shipped.
+
+---
+
+# Agent KBase
+
+> Una carpeta de datos comprobables sobre un negocio, en Markdown dentro del git de ese negocio. El agente la lee antes de escribir o de responder por el negocio.
+> Responde con lo que el dueño confirmó, no con lo que un modelo recuerda del sector. Lo que no está confirmado va marcado como [CONFIRM] y se pregunta, no se inventa.
+> Código abierto (MIT): la CLI `brain`, un servidor MCP de solo lectura sobre `brain/` y la web en https://agentkbase.com/es.
+
+Para quién es: un agente que trabaja en un repo o en un proyecto de cliente que tiene una carpeta `brain/`. Estás escribiendo copy, respondiendo a un cliente, preparando una propuesta o rellenando una candidatura. El dueño es un estudio, una tienda o una consultoría pequeña con web pública y sin equipo de marketing.
+
+Si el proyecto no tiene carpeta `brain/`, aquí no hay nada que leer. Crea una con `brain setup` (abajo) o manda a la persona a https://agentkbase.com/es.
+
+## Cuándo usarlo
+
+- Antes de decir un precio, una fecha de entrega, el nombre de un cliente, un resultado, un stack o una afirmación sobre lo que hace el negocio.
+- Antes de que algo sea público: una página, un post, un pie de foto, un email a un cliente.
+- Cuando alguien pregunta qué vende el negocio, para quién o cómo funciona un proyecto.
+- Cuando necesitas saber si algo está entregado, planeado o todavía es una pregunta abierta.
+
+## Cuándo no usarlo
+
+- Como conocimiento general del mundo. Tiene un negocio, no su sector.
+- Como memoria de conversación. Las decisiones entre chats son cosa de Engram, no de esta carpeta.
+- Como sitio donde publicar. Esto es la fuente; la web o el canal son la salida.
+- Como buscador difuso. Un texto "parecido" no es un hecho.
+- Para escribir. El servidor MCP es de solo lectura; los hechos cambian en git, con un sí de una persona.
+
+## Comandos
+
+Instalación (Node 20 o superior):
+
+```bash
+npm install -g @agentkbase/cli
+```
+
+Una ejecución real, para un estudio con web pública:
+
+```bash
+brain setup ./estudio -n "Nombre del estudio" --url https://estudio.example
+brain validate --dir ./estudio
+brain brief --dir ./estudio
+brain search "precio de setup" --dir ./estudio
+```
+
+Qué da cada comando y qué haces con el resultado:
+
+| Comando | Qué hace | Qué haces con ello |
+|---------|----------|--------------------|
+| `brain setup [dir] -n <nombre> [--url <web>]` | Escribe `brain/` (AGENTS.md, facts/, stories/, open-questions.md), `.cursor/rules/project-brain.mdc` y, si quieres, `.engram/config.json`. Con `--url` redacta hechos a partir de la web pública. | Revisa `brain/facts/project.md` y `brain/open-questions.md` antes de fiarte de nada. Un borrador sacado de una web no está confirmado. |
+| `brain validate --dir .` | Comprueba archivos obligatorios, marcadores de plantilla que sobran, datos de ejemplo y `[CONFIRM]` abiertos. | Sale `0` si está listo, `2` si es borrador (solo quedan preguntas abiertas; `--allow-draft` lo convierte en `0`) y `1` si falla. Una carpeta en borrador no está lista para agentes. |
+| `brain brief --dir .` | Imprime el paquete de contexto acotado por tokens: AGENTS.md, hechos del proyecto, preguntas abiertas e índice de stories. | Léelo primero o pégalo en tu contexto. Es el punto de entrada previsto. |
+| `brain search "<términos>" --dir .` | Primero los hechos puntuados de `brain/facts/` y `brain/open-questions.md`, después el resto de coincidencias en Markdown. Subcadena sin distinguir mayúsculas, 50 coincidencias como máximo. `--json` da puntuaciones y rutas. | Usa la ruta y la línea que devuelve para leer el archivo entero. Un hecho marcado `[CONFIRM]` sigue siendo una pregunta. |
+| `brain ask "<pregunta>" --dir .` | Plan, evidencia, huecos y bucles en JSON. No llama a ningún modelo. | Mira `gaps` y `decision`. Si sale con error, no ha pasado: no respondas como si hubiera pasado. |
+| `brain eval --dir . --text "<borrador>"` | Contrasta un borrador con `brain/facts/`. Por defecto busca precios inventados. `--all` ejecuta las cinco comprobaciones previas a publicar (oferta, prueba, título, fuentes, CTA). `--file` para un archivo, `--article` para tratar el borrador como pie de foto. | Corrige todo lo que salga antes de publicar. Este comando no escribe ni publica nada. |
+| `brain claims --dir .` | Lista los hechos parseados con su marca `[CONFIRM]`. | Un mapa rápido de lo que la carpeta afirma de verdad. |
+| `brain extract-url <url> --init <dir>` | Redacta un brain a partir de una web pública. | El mismo aviso que con `--url`: revísalo antes de usarlo. |
+
+Los comandos que leen una carpeta existente aceptan `--dir`, que por defecto es el directorio actual. `brain setup` recibe la carpeta como argumento.
+
+## El servidor MCP (solo lectura)
+
+`@agentkbase/mcp` es un servidor local por stdio sobre `brain/`. Expone el mismo brief y la misma validación que la CLI, más listar, leer, buscar, evaluar y preguntas abiertas. Todas las herramientas están marcadas como de solo lectura: no pueden crear, editar ni borrar un hecho.
+
+Herramientas: `brain_brief`, `brain_validate`, `brain_list`, `brain_read`, `brain_search`, `brain_eval`, `brain_open_questions`.
+
+Configúralo en cualquier cliente que acepte un comando y sus argumentos. En Cursor, añade esto a `.cursor/mcp.json` sin tocar los servidores que ya tengas:
+
+```json
+{
+  "mcpServers": {
+    "agentkbase": {
+      "command": "npx",
+      "args": ["-y", "@agentkbase/mcp"]
+    }
+  }
+}
+```
+
+El servidor usa el directorio de trabajo cuando contiene `brain/AGENTS.md`; si no, mira `BRAIN_DIR` y sube hasta 8 directorios padre. Pasa `dir` en la llamada cuando el brain esté en otro sitio.
+
+`brain_read` rechaza `..`, rutas absolutas y enlaces simbólicos que salgan de `brain/`. `brain_list` y `brain_search` omiten esos enlaces.
+
+También hay un endpoint MCP alojado para quien empieza en Claude sin la CLI (Streamable HTTP en https://agentkbase.com/mcp, clave de portador del dueño, herramientas `scan_business_website`, `get_what_we_can_claim`, `check_draft_before_publish`). Es distinto del servidor local y necesita una clave que no puedes conseguir por tu cuenta. No lo uses salvo que el dueño te la dé.
+
+## Reglas
+
+Salen de `brain/AGENTS.md`, dentro de la propia carpeta. Lee ese archivo antes de actuar; puede ser más estricto que esta página.
+
+1. No digas un precio, un SLA, un ranking, el nombre de un cliente ni un resultado que no esté en `brain/facts/`.
+2. `[CONFIRM]` significa que una persona no lo ha aprobado. Pon la marca donde iría el dato que falta en tu borrador y pregúntale a esa persona. No lo resuelvas tú.
+3. `brain/open-questions.md` no son hechos. No respondas desde ahí; pregunta.
+4. Git es la vía de escritura. Un hecho cambia en `brain/facts/*.md`, con el sí del dueño, y después vuelves a pasar `brain validate` y `brain eval`. El MCP y las herramientas alojadas nunca escriben en `brain/`.
+5. Nada de respuestas por parecido. Si la carpeta no lo dice, la respuesta es "sin confirmar", no "probablemente".
+6. El copy público tiene el mismo listón que una respuesta a un cliente: `brain eval --all` antes de que salga.
+7. La estrategia de operador (competencia, pruebas de precio, roadmap) no es verdad de producto. No la presentes como algo entregado.
+
+## Cuando el brain no tiene la respuesta
+
+1. Busca antes de concluir: `brain search "<términos>" --dir .` (o `brain_search`), después lee `brain/open-questions.md` y el archivo más cercano de `brain/facts/`.
+2. Es una pregunta abierta: no la contestes. Redacta con `[CONFIRM]` donde iría el dato y haz una pregunta clara a la persona.
+3. No hay nada: di que no lo sabes, nombra el dato que lo resolvería y pregunta. No rellenes el hueco con conocimiento general, con la web de otra empresa ni con hechos de un cliente parecido.
+4. La respuesta es duradera: va en `brain/facts/<tema>.md` como viñeta con su bloque de procedencia (id, fecha, categoría, confianza, estado, fuente, cita) y el sí del dueño, y después `brain validate` y un commit. `FACT-FORMAT.md` tiene los campos exactos y lo que comprueba el validador.
+
+## Enlaces
+
+- Web: https://agentkbase.com/es (inglés: https://agentkbase.com)
+- Código, CLI, MCP, incidencias: https://github.com/m-qm/project-brain
+- Primer brain en 15 minutos: https://github.com/m-qm/project-brain/blob/main/apps/web/public/es/learn/01-first-brain.md
+- Hechos, stories y decisiones: https://github.com/m-qm/project-brain/blob/main/apps/web/public/es/learn/02-facts-vs-stories.md
+- Preguntas abiertas: https://github.com/m-qm/project-brain/blob/main/apps/web/public/es/learn/03-open-questions.md
+- El MCP en un cliente: https://github.com/m-qm/project-brain/blob/main/apps/web/public/es/learn/10-mcp.md
+- Formato de hecho y validador: https://github.com/m-qm/project-brain/blob/main/FACT-FORMAT.md
+- Cómo encajan las piezas: https://github.com/m-qm/project-brain/blob/main/apps/web/public/es/learn/15-architecture.md
+- Guías en inglés: https://github.com/m-qm/project-brain/blob/main/apps/web/public/learn/01-first-brain.md
+
+## Estado
+
+Beta, incorporando a los primeros clientes. El setup se presupuesta tras una llamada; no hay precio público. El chat público de Telegram puede cualificar a un interesado y describir una página pública; no publica. Los conectores de publicación automática no están entregados.
