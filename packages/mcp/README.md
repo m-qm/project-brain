@@ -5,6 +5,7 @@ An [MCP](https://modelcontextprotocol.io) server for one Agent KBase `brain/` di
 ```bash
 npx -y @agentkbase/mcp                     # read-only
 BRAIN_WRITE=1 npx -y @agentkbase/mcp       # reads, and can propose and confirm facts
+BRAIN_WRITE=1 BRAIN_ACTOR=telegram:601334941 npx -y @agentkbase/mcp   # writes as that person
 ```
 
 It works on any brain: the one in this repo, a client's, or a personal one. Point it with `BRAIN_DIR`, or pass `dir` on a call, or start it inside the repo that holds `brain/` (the server walks up to 8 parents until it finds `brain/AGENTS.md`).
@@ -16,7 +17,7 @@ It works on any brain: the one in this repo, a client's, or a personal one. Poin
     "agentkbase": {
       "command": "npx",
       "args": ["-y", "@agentkbase/mcp"],
-      "env": { "BRAIN_DIR": "/Users/you/my-brain" }
+      "env": { "BRAIN_DIR": "/Users/you/my-brain", "BRAIN_WRITE": "1", "BRAIN_ACTOR": "mcp:local" }
     }
   }
 }
@@ -43,12 +44,39 @@ Writing is **off by default**. Started without `BRAIN_WRITE=1` (or `--write`), t
 The rules the server enforces:
 
 1. **An agent never writes a fact.** It proposes one. The proposal is a file in `brain/drafts/` carrying the `[CONFIRM]` marker, the exact words it came from, and the file or conversation it came from.
-2. **Nothing reaches `brain/facts/` without a person's explicit yes.** `brain_confirm_draft` takes the draft and records who said yes. It is the only tool that writes a fact.
+2. **Nothing reaches `brain/facts/` without a person's explicit yes.** `brain_confirm_draft` takes the draft and records which owner confirmed it. It is the only tool that writes a fact.
 3. **What enters is validated.** The fact goes in with the format from [FACT-FORMAT.md](../../FACT-FORMAT.md), and the same validator `brain validate` runs. If it does not pass, the file is put back exactly as it was and the draft stays open.
 4. **An existing fact is never overwritten.** If the brain already says the same thing, the write stops and nothing is touched. A correction is a new fact that supersedes the old one; this server does not do that yet.
 5. **Every write returns a diff**, so a person can see what changed and why before committing it.
 
 The server writes files and stops. **It does not run git, commit, or push.** The commit is yours, so nothing enters the history without you looking at it.
+
+## Who can do what
+
+Writing is a role, not a switch. Three roles, the smallest set that covers the job:
+
+| Role | Can |
+|------|-----|
+| `reader` | search and read. The default, for everyone. |
+| `editor` | also propose a draft, and reword one. |
+| `owner` | also confirm or reject a draft, and change this table. |
+
+The table is `brain/access.md`, versioned in git, so a change of access is a commit someone reviews and can revert. An identity is whatever the transport can vouch for, as `scheme:value`: `telegram:601334941`, `web:someone@example.com`, `mcp:local`.
+
+```markdown
+| identity              | role   | note                          |
+| --------------------- | ------ | ----------------------------- |
+| telegram:601334941    | owner  | Mireia                        |
+| web:ana@example.com   | editor | agency drafts                 |
+| mcp:local             | owner  | the machine that runs the MCP |
+```
+
+* **No row, or no identity, is a reader.** Access is never granted by leaving a row out.
+* **No table at all** means the identity that started the process (`BRAIN_ACTOR`, `mcp:local` by default) is the only owner, so a brain on one machine keeps working without a table.
+* `BRAIN_WRITE=1` turns the write tools on for the process; it does not grant a role. Both are needed.
+* **The identity comes from the process, never from a tool argument.** A model cannot pass its own identity or promote itself; a transport that verified a person sets `BRAIN_ACTOR` for the process it starts. A malformed `BRAIN_ACTOR` matches no row, so it reads as a reader rather than falling back to the local owner.
+* `brain_confirm_draft` records the caller's identity as `approved_by`. It is not free text.
+* The table refuses to leave the brain with no owner.
 
 ### Tools
 
@@ -67,11 +95,11 @@ brain_list_drafts({ dir?, status? })
 Pending drafts first, numbered from 1. Only pending drafts are numbered.
 
 ```
-brain_confirm_draft({ dir?, id? | n?, approvedBy, statement?, dryRun? })
+brain_confirm_draft({ dir?, id? | n?, statement?, dryRun? })
   → { dir, ok, dryRun, fact, draft, why, validation, warnings, diff, draftDiff }
 ```
 
-`approvedBy` records who said yes and where: `owner, Telegram 2026-12-29 16:20`. `dryRun: true` returns the diff and the record that would be written, without writing. On a clash it returns `{ ok: false, reason: "duplicate", existing }`; on a validation failure `{ ok: false, reason: "invalid", issues }` with the file restored.
+Owner only. Who approved is the caller's identity, taken from `BRAIN_ACTOR`, and it is written to the draft as `approved_by`. `dryRun: true` returns the diff and the record that would be written, without writing. On a clash it returns `{ ok: false, reason: "duplicate", existing }`; on a validation failure `{ ok: false, reason: "invalid", issues }` with the file restored.
 
 ```
 brain_reword_draft({ dir?, id? | n?, statement })
@@ -87,6 +115,20 @@ brain_reject_draft({ dir?, id? | n?, reason? })
 
 Marks a draft rejected and keeps it for the record. Nothing is written to `brain/facts/`.
 
+```
+brain_list_roles({ dir? })
+  → { dir, exists, roles, rows, problems, you }
+```
+
+The table as it is, with any broken row reported (a bad identity, an unknown role, a duplicate) and which role the caller has. Read-only.
+
+```
+brain_set_role({ dir?, identity, role?, note?, remove? })
+  → { dir, ok, changed, rows, you, diff }
+```
+
+Owner only. Adds, changes or removes one row and returns the diff. Refuses a change that would leave the brain with no owner.
+
 ### The commands a person types
 
 The same five moves have short commands, so a chat (Telegram, or any client relaying one) can drive the drafts without an agent translating:
@@ -95,7 +137,7 @@ The same five moves have short commands, so a chat (Telegram, or any client rela
 |---------|------|
 | `borradores` | Lists pending drafts, numbered |
 | `ver N` | One draft in full: the proposed fact, the source words, the file it came from |
-| `ok N` | Confirms: validates format and source, checks the clash with an earlier fact, and only then writes |
+| `ok N` | Confirms, if the person is an owner: validates format and source, checks the clash with an earlier fact, and only then writes |
 | `no N` | Drops the draft |
 | `cambia N <texto nuevo>` | Replaces the draft's wording and shows it again, writing nothing |
 
@@ -109,6 +151,7 @@ The parser lives in `@agentkbase/core` (`parseDraftCommand`), so a transport can
 brain/drafts/
   D-20261229T161500-ab12.md   one proposal, with [CONFIRM] and its provenance
   .listing.json               the order of the last listing (gitignored)
+brain/access.md               the role table: commit it, it is the record of who can do what
 ```
 
 A draft is front matter plus the bullet a person reads:
@@ -132,7 +175,7 @@ quote: "quoted after a call"
 - The studio lamp is 180 euros, quoted after a call. [CONFIRM]
 ```
 
-`brain/drafts/` is deliberately not knowledge: `brain_list`, `brain_search`, `brain_read`, `brain_eval`, the claims index, the brief and `brain validate` all skip it, so a pending proposal cannot be quoted as a fact, cannot become an open question, and cannot turn a ready brain into a draft one. Confirm a draft and the same content moves into `brain/facts/`, where every read tool sees it.
+`brain/drafts/` is deliberately not knowledge: `brain_list`, `brain_search`, `brain_read`, `brain_eval`, the claims index, the brief and `brain validate` all skip it, so a pending proposal cannot be quoted as a fact, cannot become an open question, and cannot turn a ready brain into a draft one. The same goes for `brain/access.md`: it is configuration, not something about the business. Confirm a draft and the same content moves into `brain/facts/`, where every read tool sees it.
 
 ## Not in this version
 
@@ -140,6 +183,7 @@ quote: "quoted after a call"
 * No corrections: a fact that changes is a new fact with `supersedes`, and the old one set to `superseded`. That flow is not here yet, so a changed fact is refused as a clash instead of half-applied.
 * No editing or deleting an existing fact, ever.
 * No hosted/remote writing: the write tools are for a brain on the machine that runs the server.
+* No per-call identity: one process is one identity. A transport that serves several people must start the server (or call the same core functions) per verified identity.
 
 ## Tests
 

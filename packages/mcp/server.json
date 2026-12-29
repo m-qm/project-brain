@@ -27,6 +27,11 @@
           "name": "BRAIN_WRITE",
           "description": "Set to 1 to enable the write tools (propose a fact, list drafts, confirm, reword, reject). Off by default: without it the server is read-only.",
           "isRequired": false
+        },
+        {
+          "name": "BRAIN_ACTOR",
+          "description": "Who is calling, as scheme:value (telegram:601334941, web:someone@example.com). Read against brain/access.md. Omitted means mcp:local, the identity that started the server.",
+          "isRequired": false
         }
       ]
     }

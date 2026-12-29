@@ -28,6 +28,7 @@ export {
   BrainPathError,
   DRAFTS_DIR,
   isDraftPath,
+  isNonKnowledgePath,
   listBrainFiles,
   normalizeBrainRel,
   readBrainFile,
@@ -51,6 +52,28 @@ export {
   type ClaimStatus,
 } from "./claims.js";
 export { buildBriefFromDir } from "./brief-from-dir.js";
+export {
+  LOCAL_IDENTITY,
+  ROLES,
+  ROLES_FILE,
+  applyRoleChange,
+  canConfirm,
+  canManageRoles,
+  canPropose,
+  isIdentity,
+  isRole,
+  parseRoleTable,
+  readRoleTable,
+  renderRoleTable,
+  resolveRole,
+  writeRoleTable,
+  type ResolvedRole,
+  type Role,
+  type RoleProblem,
+  type RoleRow,
+  type RoleTable,
+  type SetRoleInput,
+} from "./roles.js";
 export {
   DRAFT_COMMANDS_HELP,
   draftCommandHelp,

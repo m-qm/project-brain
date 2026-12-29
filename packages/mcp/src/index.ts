@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { FACT_CATEGORIES } from "@agentkbase/core";
+import { FACT_CATEGORIES, ROLES } from "@agentkbase/core";
 import { observeTool } from "@agentkbase/core/observe";
 import {
   brainBrief,
@@ -11,11 +11,13 @@ import {
   brainEval,
   brainList,
   brainListDrafts,
+  brainListRoles,
   brainOpenQuestions,
   brainProposeFact,
   brainRead,
   brainRejectDraft,
   brainRewordDraft,
+  brainSetRole,
   brainSearch,
   brainValidate,
 } from "./tools.js";
@@ -243,15 +245,10 @@ if (writeEnabled()) {
     {
       title: "Confirm a draft into a fact",
       description:
-        "Turn one draft into a fact, and only after the owner's explicit yes. Validates with the same validator as `brain validate`, refuses a statement the brain already holds, never edits an existing fact, and returns a diff of what changed. Writes the file and stops: it does not run git or commit. Use dryRun first to show the owner the diff.",
+        "Turn one draft into a fact, and only after the owner's explicit yes. Only an owner can call it: the caller's identity comes from the process (BRAIN_ACTOR) and is recorded as who approved, so it is never free text. Validates with the same validator as `brain validate`, refuses a statement the brain already holds, never edits an existing fact, and returns a diff of what changed. Writes the file and stops: it does not run git or commit. Use dryRun first to show the owner the diff.",
       inputSchema: {
         dir: dirField,
         ...draftRefFields,
-        approvedBy: z
-          .string()
-          .describe(
-            "Who said yes, with the channel and time: `owner, Telegram 2026-12-29 16:20`. Never call this tool without that yes; this field is the only record of it.",
-          ),
         statement: z
           .string()
           .optional()
@@ -282,6 +279,41 @@ if (writeEnabled()) {
     },
     async (args, extra) =>
       observeTool("brain_reword_draft", args, extra._meta, () => brainRewordDraft(args)),
+  );
+
+  server.registerTool(
+    "brain_list_roles",
+    {
+      title: "List roles",
+      description:
+        "Show the role table (brain/access.md): who is reader, editor or owner, and which role the caller has. No row, or no identity, is a reader. Returns JSON `{ dir, exists, rows, problems, you }`. Read-only.",
+      inputSchema: { dir: dirField },
+      annotations: readOnly,
+    },
+    async (args, extra) => observeTool("brain_list_roles", args, extra._meta, () => brainListRoles(args)),
+  );
+
+  server.registerTool(
+    "brain_set_role",
+    {
+      title: "Give or remove a role",
+      description:
+        "Add, change or remove one row of the role table. Owner only. The table is a file in the brain, so the change is a diff to review and a commit. Refuses to leave the brain with no owner. Returns JSON `{ dir, ok, changed, rows, diff }`.",
+      inputSchema: {
+        dir: dirField,
+        identity: z
+          .string()
+          .describe("Who, as the transport identifies them: telegram:601334941, web:someone@example.com, mcp:local."),
+        role: z
+          .enum([...ROLES] as [string, ...string[]])
+          .optional()
+          .describe("reader, editor or owner. Leave out when removing."),
+        note: z.string().optional().describe("A name or reason a person can read."),
+        remove: z.boolean().optional().describe("Remove this identity's row."),
+      },
+      annotations: writesDrafts,
+    },
+    async (args, extra) => observeTool("brain_set_role", args, extra._meta, () => brainSetRole(args)),
   );
 
   server.registerTool(

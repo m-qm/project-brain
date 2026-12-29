@@ -144,7 +144,6 @@ test("confirming dryRun returns the diff and writes nothing", async () => {
     await brainConfirmDraft({
       dir: root,
       id: proposed.draft.id,
-      approvedBy: "owner, Telegram 2026-12-29 16:20",
       dryRun: true,
     }),
   );
@@ -164,7 +163,6 @@ test("confirming writes one validated fact, keeps it inside Ground truth, and re
     await brainConfirmDraft({
       dir: root,
       id: proposed.draft.id,
-      approvedBy: "owner, Telegram 2026-12-29 16:20",
     }),
   );
   assert.equal(confirmed.ok, true);
@@ -190,18 +188,18 @@ test("confirming writes one validated fact, keeps it inside Ground truth, and re
 
   const draft = await draftFile(root, proposed.draft.id);
   assert.match(draft, /status: confirmed/);
-  assert.match(draft, /approved_by: owner, Telegram 2026-12-29 16:20/);
+  assert.match(draft, /approved_by: mcp:local/);
   assert.match(draft, /fact_id: F-0002/);
 });
 
 test("a second confirm of the same draft changes nothing", async () => {
   const root = await makeBrain();
   const proposed = json(await brainProposeFact({ dir: root, ...proposal }));
-  await brainConfirmDraft({ dir: root, id: proposed.draft.id, approvedBy: "owner" });
+  await brainConfirmDraft({ dir: root, id: proposed.draft.id });
   const after = await factsText(root);
 
   const again = json(
-    await brainConfirmDraft({ dir: root, id: proposed.draft.id, approvedBy: "owner" }),
+    await brainConfirmDraft({ dir: root, id: proposed.draft.id }),
   );
   assert.equal(again.ok, false);
   assert.equal(again.reason, "already_decided");
@@ -211,14 +209,14 @@ test("a second confirm of the same draft changes nothing", async () => {
 test("a statement the brain already holds is refused and nothing is touched", async () => {
   const root = await makeBrain();
   const proposed = json(await brainProposeFact({ dir: root, ...proposal }));
-  await brainConfirmDraft({ dir: root, id: proposed.draft.id, approvedBy: "owner" });
+  await brainConfirmDraft({ dir: root, id: proposed.draft.id });
   const after = await factsText(root);
 
   const duplicate = json(await brainProposeFact({ dir: root, ...proposal }));
   assert.ok(duplicate.warnings.some((warning) => /already says this/.test(warning)));
 
   const refused = json(
-    await brainConfirmDraft({ dir: root, id: duplicate.draft.id, approvedBy: "owner" }),
+    await brainConfirmDraft({ dir: root, id: duplicate.draft.id }),
   );
   assert.equal(refused.ok, false);
   assert.equal(refused.reason, "duplicate");
@@ -242,7 +240,7 @@ test("a quote the source does not contain is rolled back, leaving the file as it
   assert.ok(proposed.warnings.some((warning) => /quote not found/.test(warning)));
 
   const refused = json(
-    await brainConfirmDraft({ dir: root, id: proposed.draft.id, approvedBy: "owner" }),
+    await brainConfirmDraft({ dir: root, id: proposed.draft.id }),
   );
   assert.equal(refused.ok, false);
   assert.equal(refused.reason, "invalid");
@@ -279,7 +277,7 @@ test("no drops the draft, and a dropped draft cannot be confirmed", async () => 
   assert.match(await draftFile(root, proposed.draft.id), /reason: no es un precio público/);
 
   const late = json(
-    await brainConfirmDraft({ dir: root, id: proposed.draft.id, approvedBy: "owner" }),
+    await brainConfirmDraft({ dir: root, id: proposed.draft.id }),
   );
   assert.equal(late.ok, false);
   assert.equal(late.reason, "already_decided");
@@ -311,7 +309,7 @@ test("numbers come from the last listing, and a new listing renumbers", async ()
   const atTwo = listing.drafts.find((draft) => draft.n === 2).id;
   const atOne = listing.drafts.find((draft) => draft.n === 1).id;
 
-  const confirmed = json(await brainConfirmDraft({ dir: root, n: 2, approvedBy: "owner" }));
+  const confirmed = json(await brainConfirmDraft({ dir: root, n: 2 }));
   assert.equal(confirmed.ok, true);
   assert.equal(confirmed.draft.id, atTwo, "n resolves through the last listing, not a fresh scan");
 
@@ -324,7 +322,7 @@ test("numbers come from the last listing, and a new listing renumbers", async ()
   assert.equal(rejected.ok, true);
   assert.equal(rejected.draft.id, atOne);
 
-  const gone = json(await brainConfirmDraft({ dir: root, n: 7, approvedBy: "owner" }));
+  const gone = json(await brainConfirmDraft({ dir: root, n: 7 }));
   assert.equal(gone.ok, false);
   assert.equal(gone.reason, "not_found");
   assert.match(gone.message, /brain_list_drafts/);
@@ -392,12 +390,14 @@ test("the stdio server stays read-only without the flag, and gains the write too
     "brain_eval",
     "brain_list",
     "brain_list_drafts",
+    "brain_list_roles",
     "brain_open_questions",
     "brain_propose_fact",
     "brain_read",
     "brain_reject_draft",
     "brain_reword_draft",
     "brain_search",
+    "brain_set_role",
     "brain_validate",
   ]);
   const writeTools = withWrite.filter((tool) => tool.name !== "brain_brief" && !tool.name.startsWith("brain_re") === false);
@@ -442,7 +442,7 @@ test("BRAIN_DIR points the server at any brain, and writes land there", async ()
 
     const confirmed = await client.callTool({
       name: "brain_confirm_draft",
-      arguments: { n: 1, approvedBy: "owner, Telegram 2026-12-29 16:20" },
+      arguments: { n: 1 },
     });
     const done = JSON.parse(confirmed.content.find((block) => block.type === "text").text);
     assert.equal(done.ok, true);
