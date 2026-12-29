@@ -1,5 +1,6 @@
 import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isRefusalPath } from "./refused.js";
 
 /** Thrown when a path leaves `brain/` or the query cannot be run. */
 export class BrainPathError extends Error {
@@ -111,13 +112,21 @@ async function walkMarkdown(root: string, dir: string, out: string[]): Promise<v
   }
 }
 
-/** Markdown files under `brain/`, sorted, repo-relative. Symlinks that leave `brain/` are omitted. */
+/**
+ * Markdown files under `brain/`, sorted, repo-relative. Symlinks that leave
+ * `brain/` are omitted.
+ *
+ * `brain/facts/refused.md` is left out: it is the log of drafts the owner said
+ * no to, not knowledge. It lives under `brain/facts/` so it travels with the
+ * brain, but nothing may answer from it. `ask` and `eval` read it by path to
+ * keep the agent from proposing the same thing again.
+ */
 export async function listBrainFiles(dir: string): Promise<string[]> {
   const root = await brainRootReal(dir);
   const out: string[] = [];
   await walkMarkdown(root, root, out);
   out.sort();
-  return out;
+  return out.filter((path) => !isRefusalPath(path));
 }
 
 /** Read one file. The resolved real path must stay inside `brain/`. */
