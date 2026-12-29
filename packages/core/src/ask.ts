@@ -240,7 +240,7 @@ export async function askFromDir(dir: string, question: string): Promise<AskResu
   const loops: LoopAction[] = [];
 
   const mergedGaps = () =>
-    filterConfirmGapsWhenFactsAnswer(plan.question, [...hardGaps, ...softGaps], evidence);
+    filterConfirmGapsWhenFactsAnswer(plan.question, [...hardGaps, ...softGaps], evidence, terms);
 
   while (loops.length < 4) {
     const action = decideLoop({
@@ -322,19 +322,50 @@ const SHIPPED_STATUS_RE =
  * When facts already answer a yes/no "is X shipped?" question, do not block on unrelated
  * open-questions (npm version, submit dates, pilot scope).
  */
+/** How many of the question's own words a line of text repeats. */
+export function sharedTermCount(text: string, terms: string[]): number {
+  const haystack = text.toLowerCase();
+  return terms.filter((term) => haystack.includes(term)).length;
+}
+
+/**
+ * An open question is a caveat, not a veto.
+ *
+ * An open question that shares a word with the question used to send the
+ * question to a person even when a fact answered it. That hides the brain: the
+ * fact is the answer, and the open question is the thing to mention next to it.
+ * So a `confirm` gap only stands while the open question is at least as close to
+ * the question as the best fact behind the answer. When the fact is closer, the
+ * answer goes out and the open question stays where a person can see it.
+ *
+ * The shipped-status rule below is narrower and older: for a "is it shipped?"
+ * question backed by a status fact, a shipped-adjacent open question never
+ * blocks.
+ */
 export function filterConfirmGapsWhenFactsAnswer(
   question: string,
   gaps: AskGap[],
   evidence: AskEvidence[],
+  terms: string[] = questionTerms(question),
 ): AskGap[] {
-  if (!SHIPPED_QUESTION_RE.test(question)) return gaps;
   const factEvidence = evidence.filter((item) => item.path.startsWith("brain/facts/"));
-  const hasStatus = factEvidence.some((item) => SHIPPED_STATUS_RE.test(item.text));
-  if (!hasStatus) return gaps;
+  const bestFactOverlap = factEvidence.reduce(
+    (best, item) => Math.max(best, sharedTermCount(item.text, terms)),
+    0,
+  );
+  const shippedAnswered =
+    SHIPPED_QUESTION_RE.test(question) && factEvidence.some((item) => SHIPPED_STATUS_RE.test(item.text));
+
   return gaps.filter((gap) => {
     if (gap.code !== "confirm") return true;
-    if (/\b(npm|AK-\d|submit date|fee|pilot|SLA|revision rounds)\b/i.test(gap.detail)) return false;
-    return true;
+    if (
+      shippedAnswered &&
+      !/\b(npm|AK-\d|submit date|fee|pilot|SLA|revision rounds)\b/i.test(gap.detail)
+    ) {
+      return false;
+    }
+    // Keep the gap while the open question is as close to the question as the fact.
+    return sharedTermCount(gap.detail, terms) >= bestFactOverlap;
   });
 }
 
