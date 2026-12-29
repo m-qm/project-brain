@@ -9,4 +9,4 @@ alwaysApply: true
 * Shared logic lives in `packages/core`; browser safe exports in `@agentkbase/core/browser`.
 * Templates are embedded via `packages/templates/scripts/embed-files.mjs` before build.
 * CLI must not duplicate pack logic; web wizard uses the same validation as `brain validate`.
-* `@agentkbase/mcp` calls `@agentkbase/core` for brief, validate, and brain file reads. It does not write `brain/`.
+* `@agentkbase/mcp` calls `@agentkbase/core` for brief, validate, and brain file reads. Its write tools (propose a draft, confirm with an owner's yes) exist only when the server starts with `BRAIN_WRITE=1`, and `brain/access.md` decides who may use them. It never commits.
