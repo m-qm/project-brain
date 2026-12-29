@@ -52,6 +52,8 @@ export {
   type ClaimStatus,
 } from "./claims.js";
 export { buildBriefFromDir } from "./brief-from-dir.js";
+export { checkProposal, type ProposalCheck } from "./capture.js";
+export { isMostlyContained, normalizeForDedupe } from "./text-dedupe.js";
 export {
   LOCAL_IDENTITY,
   ROLES,
@@ -78,14 +80,20 @@ export {
 export {
   DRAFT_COMMANDS_HELP,
   draftCommandHelp,
+  draftDetailReply,
+  draftListReply,
   parseDraftCommand,
   unknownPositionReply,
   type DraftCommand,
   type DraftCommandLocale,
+  type DraftDetailEntry,
+  type DraftListEntry,
 } from "./draft-commands.js";
 export {
   FACT_CATEGORIES,
   parseFactRecordsFromMarkdown,
+  quoteIsInSource,
+  readFactSourceText,
   renderFactRecord,
   splitFactSource,
   validateFactFormat,

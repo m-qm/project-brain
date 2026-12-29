@@ -113,3 +113,62 @@ export function unknownPositionReply(locale: DraftCommandLocale = "es"): string 
     ? "Ese número no está en el último listado. Escribe borradores y vuelve a mirar."
     : "That number is not in the last listing. Send borradores and look again.";
 }
+
+/**
+ * How a draft is shown, so every transport says the same thing. The marker a
+ * person needs first is whether the brain could check the quote: a checked
+ * draft is one whose words are in the file it names, and an unchecked one is a
+ * price, a promise or a decision only a person can confirm. Neither skips the yes.
+ */
+export type DraftListEntry = {
+  n: number;
+  statement: string;
+  checked: boolean;
+  origin: string;
+};
+
+export type DraftDetailEntry = DraftListEntry & {
+  id: string;
+  quote: string;
+  source: string;
+  target: string;
+};
+
+const CONFIRM_MARKER = / ?\[(?:CONFIRM|CONFIRMAR)\]/gi;
+
+function plain(statement: string): string {
+  return statement.replace(CONFIRM_MARKER, "").replace(/\s{2,}/g, " ").trim();
+}
+
+function marker(checked: boolean, locale: DraftCommandLocale): string {
+  if (locale === "es") return checked ? "[comprobado]" : "[sin comprobar]";
+  return checked ? "[checked]" : "[not checked]";
+}
+
+/** "borradores": the numbered list a person answers with ok N / no N. */
+export function draftListReply(entries: DraftListEntry[], locale: DraftCommandLocale = "es"): string {
+  if (entries.length === 0) {
+    return locale === "es" ? "No hay borradores pendientes." : "No drafts waiting.";
+  }
+  const head = locale === "es" ? `Borradores (${entries.length}):` : `Drafts (${entries.length}):`;
+  const lines = entries.map(
+    (entry) => `${entry.n}. ${marker(entry.checked, locale)} ${plain(entry.statement)}\n   ${locale === "es" ? "de" : "from"} ${entry.origin}`,
+  );
+  return [head, ...lines].join("\n");
+}
+
+/** "ver N": one draft in full, with the words it came from. */
+export function draftDetailReply(entry: DraftDetailEntry, locale: DraftCommandLocale = "es"): string {
+  const labels =
+    locale === "es"
+      ? { quote: "Cita", source: "Fuente", origin: "Origen", target: "Destino", id: "Id" }
+      : { quote: "Quote", source: "Source", origin: "From", target: "Goes to", id: "Id" };
+  return [
+    `${entry.n}. ${marker(entry.checked, locale)} ${plain(entry.statement)}`,
+    `${labels.quote}: "${entry.quote}"`,
+    `${labels.source}: ${entry.source}`,
+    `${labels.origin}: ${entry.origin}`,
+    `${labels.target}: ${entry.target}`,
+    `${labels.id}: ${entry.id}`,
+  ].join("\n");
+}

@@ -143,9 +143,41 @@ test("a missing source file warns instead of failing", async () => {
   assert.ok(report.issues.some((i) => i.level === "warn" && /not found; quote could not be checked/.test(i.message)));
 });
 
-test("source must be a brain path or a scheme ref", async () => {
+test("source must be a path inside the repo or a scheme ref", async () => {
   const { errors } = await errorsFor([block({ source: "somewhere" })]);
-  assert.ok(errors.some((e) => /must be a brain\/ or docs\/ path/.test(e.message)));
+  assert.ok(errors.some((e) => /must be a path inside the repo/.test(e.message)));
+});
+
+test("a source can be a code file, and the quote is checked there", async () => {
+  const { errors } = await errorsFor(
+    [
+      block({
+        statement: "The queue stays outside brain/.",
+        source: "packages/core/src/queue.ts",
+        quote: "The queue stays outside brain/.",
+      }),
+    ],
+    {
+      extra: {
+        "packages/core/src/queue.ts":
+          'if (isInside(brainDir, queue)) throw new Error("The queue stays outside brain/.");\n',
+      },
+    },
+  );
+  assert.deepEqual(errors, []);
+});
+
+test("a quote that is not in the code file it cites is an error", async () => {
+  const { errors } = await errorsFor(
+    [block({ source: "packages/core/src/queue.ts", quote: "the queue lives in brain/" })],
+    { extra: { "packages/core/src/queue.ts": "// nothing about that here\n" } },
+  );
+  assert.ok(errors.some((e) => /quote not found in packages\/core\/src\/queue\.ts/.test(e.message)));
+});
+
+test("a source path cannot climb out of the repo", async () => {
+  const { errors } = await errorsFor([block({ source: "docs/../../etc/passwd.md" })]);
+  assert.ok(errors.some((e) => /must stay inside the repo/.test(e.message)));
 });
 
 test("a scheme source skips the quote check", async () => {

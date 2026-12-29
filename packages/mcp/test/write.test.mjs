@@ -107,12 +107,17 @@ test("a proposal lands in brain/drafts with [CONFIRM] and writes no fact", async
   assert.match(result.draft.statement, /\[CONFIRM\]$/);
   assert.equal(result.draft.origin, "telegram:2026-12-29T10:00");
   assert.equal(result.draft.target, "brain/facts/project.md");
+  assert.equal(result.draft.checked, true, "the quote is in docs/offer.md, so the brain checked it");
+  assert.equal(result.draft.proposedBy, "mcp:local");
   assert.equal(result.warnings.length, 0);
   assert.match(result.diff, /^\+\+\+ b\/brain\/drafts\//m);
   assert.match(result.diff, /^\+.*\[CONFIRM\]$/m);
 
   const file = await draftFile(root, result.draft.id);
   assert.match(file, /status: draft/);
+  assert.match(file, /checked: source/);
+  assert.match(file, /proposed_by: mcp:local/);
+  assert.match(file, /> Checked: the quote is in docs\/offer\.md\./);
   assert.match(file, /origin: telegram:2026-12-29T10:00/);
   assert.match(file, /quote: "The studio lamp is 180 euros, quoted after a call\."/);
 
@@ -225,28 +230,88 @@ test("a statement the brain already holds is refused and nothing is touched", as
   assert.match(await draftFile(root, duplicate.draft.id), /status: draft/);
 });
 
-test("a quote the source does not contain is rolled back, leaving the file as it was", async () => {
+test("a quote the source does not contain is refused at the proposal", async () => {
   const root = await makeBrain();
   const before = await factsText(root);
-  const proposed = json(
-    await brainProposeFact({
-      dir: root,
-      statement: "The studio lamp is free for the first ten shops.",
-      quote: "free for the first ten shops",
-      source: "docs/offer.md",
-      category: "pricing",
-    }),
-  );
-  assert.ok(proposed.warnings.some((warning) => /quote not found/.test(warning)));
+  const refused = await brainProposeFact({
+    dir: root,
+    statement: "The studio lamp is free for the first ten shops.",
+    quote: "free for the first ten shops",
+    source: "docs/offer.md",
+    category: "pricing",
+  });
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0].text, /not in docs\/offer\.md/);
+  assert.equal(await factsText(root), before);
+  assert.deepEqual(await readdir(join(root, "brain/drafts")).catch(() => []), []);
+});
 
-  const refused = json(
-    await brainConfirmDraft({ dir: root, id: proposed.draft.id }),
-  );
+test("a fact whose source changed before the yes is rolled back", async () => {
+  const root = await makeBrain();
+  const before = await factsText(root);
+  const proposed = json(await brainProposeFact({ dir: root, ...proposal }));
+
+  // The offer page changes between the proposal and the yes: the quote is gone.
+  await writeFile(join(root, "docs/offer.md"), "# Offer\n\nPrices on request.\n");
+
+  const refused = json(await brainConfirmDraft({ dir: root, id: proposed.draft.id }));
   assert.equal(refused.ok, false);
   assert.equal(refused.reason, "invalid");
   assert.ok(refused.issues.some((issue) => /quote not found/.test(issue.message)));
   assert.equal(await factsText(root), before, "the facts file is back to how it was");
   assert.match(await draftFile(root, proposed.draft.id), /status: draft/);
+});
+
+test("a source with no file behind it is a draft marked unchecked, and still needs the yes", async () => {
+  const root = await makeBrain();
+  const proposed = json(
+    await brainProposeFact({
+      dir: root,
+      statement: "Setup is quoted after a call; there is no public price.",
+      quote: "te lo cotizo tras la llamada",
+      source: "telegram:2026-12-29T10:00",
+      category: "pricing",
+    }),
+  );
+  assert.equal(proposed.ok, true);
+  assert.equal(proposed.draft.checked, false);
+  assert.equal(proposed.warnings.length, 0);
+  const file = await draftFile(root, proposed.draft.id);
+  assert.match(file, /checked: none/);
+  assert.match(file, /> Not checked: nothing in the brain holds these words\./);
+
+  const listing = json(await brainListDrafts({ dir: root }));
+  assert.equal(listing.drafts[0].checked, false);
+  assert.equal(json(await brainListDrafts({ dir: root, checked: false })).count, 1);
+  assert.equal(json(await brainListDrafts({ dir: root, checked: true })).count, 0);
+
+  const confirmed = json(await brainConfirmDraft({ dir: root, id: proposed.draft.id }));
+  assert.equal(confirmed.ok, true);
+  assert.match(confirmed.why.checked, /nothing could check the quote/);
+  assert.match(await factsText(root), /Setup is quoted after a call/);
+});
+
+test("the same fact in other words is caught as a duplicate", async () => {
+  const root = await makeBrain();
+  const first = json(await brainProposeFact({ dir: root, ...proposal }));
+  await brainConfirmDraft({ dir: root, id: first.draft.id });
+
+  const shorter = json(
+    await brainProposeFact({
+      dir: root,
+      statement: "The studio lamp is 180 euros",
+      quote: "The studio lamp is 180 euros",
+      source: "docs/offer.md",
+      category: "pricing",
+    }),
+  );
+  assert.ok(
+    shorter.warnings.some((warning) => /already says this/.test(warning)),
+    "a sentence the existing fact contains is the same fact",
+  );
+  const refused = json(await brainConfirmDraft({ dir: root, id: shorter.draft.id }));
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, "duplicate");
 });
 
 test("cambia changes the draft's wording and nothing else", async () => {

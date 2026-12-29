@@ -69,7 +69,7 @@ const BULLET_RE = /^(\*|-)\s+(.*)$/;
 const HEADING_RE = /^(#{1,6})\s+(.+)$/;
 const META_RE = /^\s{2,}([a-z][a-z0-9_]*)\s*:\s*(.*)$/;
 const CONFIRM_RE = /\[(?:CONFIRM|CONFIRMAR)\]/i;
-const SOURCE_PATH_RE = /^(?:brain|docs)\/[^\s]+$/;
+const SOURCE_PATH_RE = /^(?:[A-Za-z0-9._-]+\/)+[A-Za-z0-9._-]+\.[A-Za-z0-9]+$/;
 const SOURCE_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\S+$/;
 
 const REQUIRED_KEYS = ["id", "date", "category", "confidence", "status", "source", "quote"] as const;
@@ -220,15 +220,35 @@ export function stripFactMetadata(text: string): string {
     .join("\n");
 }
 
-async function sourceText(dir: string, source: string): Promise<string | null> {
+/**
+ * The text a source points at, or null when there is no file behind it.
+ *
+ * Only a facts file can hold the record that cites it, so only there are the
+ * metadata lines dropped; in code and docs a line like `  boost: 1.3` is real
+ * content.
+ */
+export async function readFactSourceText(dir: string, source: string): Promise<string | null> {
   const { path } = splitFactSource(source);
   if (!path) return null;
   if (isAbsolute(path) || path.includes("..")) return null;
   try {
-    return stripFactMetadata(await readFile(resolve(dir, path), "utf8"));
+    const text = await readFile(resolve(dir, path), "utf8");
+    return path.startsWith("brain/facts/") ? stripFactMetadata(text) : text;
   } catch {
     return null;
   }
+}
+
+/** True when the quote really is in the file the source names. */
+export async function quoteIsInSource(dir: string, source: string, quote: string): Promise<boolean> {
+  const text = await readFactSourceText(dir, source);
+  if (text === null) return false;
+  if (quote.trim().length < MIN_QUOTE_CHARS) return false;
+  return normalize(text).includes(normalize(quote));
+}
+
+async function sourceText(dir: string, source: string): Promise<string | null> {
+  return readFactSourceText(dir, source);
 }
 
 function checkRecord(
@@ -299,12 +319,14 @@ function checkRecord(
   }
 
   if (!record.source) {
-    push("error", "source is required (a brain/ path or a scheme like `telegram:...`).");
+    push("error", "source is required (a repo path or a scheme like `telegram:...`).");
   } else if (!SOURCE_PATH_RE.test(record.source) && !SOURCE_SCHEME_RE.test(record.source)) {
     push(
       "error",
-      `source \`${record.source}\` must be a brain/ or docs/ path (optionally with #anchor) or a scheme:value ref.`,
+      `source \`${record.source}\` must be a path inside the repo (optionally with #anchor) or a scheme:value ref.`,
     );
+  } else if (splitFactSource(record.source).path?.split("/").includes("..")) {
+    push("error", `source \`${record.source}\` must stay inside the repo.`);
   }
 
   if (!record.quote) {

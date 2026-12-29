@@ -19,7 +19,10 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   FACT_CATEGORIES,
   buildClaimsIndex,
+  checkProposal,
+  isMostlyContained,
   listBrainFiles,
+  normalizeForDedupe,
   parseFactRecordsFromMarkdown,
   readBrainFile,
   renderFactRecord,
@@ -37,7 +40,7 @@ export const DEFAULT_TARGET = "brain/facts/project.md";
 const CONFIRM_RE = / ?\[(?:CONFIRM|CONFIRMAR)\]/gi;
 const HAS_CONFIRM_RE = /\[(?:CONFIRM|CONFIRMAR)\]/i;
 const DRAFT_ID_RE = /^D-\d{8}T\d{6}-[0-9a-f]{4}$/;
-const SOURCE_PATH_RE = /^(?:brain|docs)\/[^\s]+$/;
+const SOURCE_PATH_RE = /^(?:[A-Za-z0-9._-]+\/)+[A-Za-z0-9._-]+\.[A-Za-z0-9]+$/;
 const SOURCE_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\S+$/;
 const TARGET_RE = /^brain\/facts\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+\.md$/;
 const FACT_ID_RE = /^F-(\d{4,6})$/;
@@ -62,6 +65,14 @@ export type FactDraft = {
   quote: string;
   /** The proposed bullet, as stored, with its [CONFIRM] marker. */
   statement: string;
+  /**
+   * True when the quote was found in the file the source names, so the brain
+   * checked it. False when nothing could check it: a call, a message, a price
+   * only the owner knows. Either way an owner's yes is what writes the fact.
+   */
+  checked: boolean;
+  /** Identity that proposed it, as the transport reported it. */
+  proposedBy?: string;
   decided?: string;
   approvedBy?: string;
   factId?: string;
@@ -102,17 +113,6 @@ export type ConfirmOutcome =
     };
 
 export class DraftError extends Error {}
-
-function normalize(text: string): string {
-  return text.replace(/\s+/g, " ").trim().toLowerCase();
-}
-
-function stripMetadata(text: string): string {
-  return text
-    .split(/\r?\n/)
-    .filter((line) => !/^\s{2,}[a-z][a-z0-9_]*\s*:/.test(line))
-    .join("\n");
-}
 
 function isInside(parent: string, child: string): boolean {
   const rel = relative(parent, child);
@@ -192,11 +192,17 @@ export function renderDraft(draft: FactDraft): string {
     category: draft.category,
     source: draft.source,
     quote: JSON.stringify(draft.quote),
+    checked: draft.checked ? "source" : "none",
+    proposed_by: draft.proposedBy ?? "",
     decided: draft.decided ?? "",
     approved_by: draft.approvedBy ?? "",
     fact_id: draft.factId ?? "",
     reason: draft.reason ?? "",
   };
+  const checkNote = draft.checked
+    ? `Checked: the quote is in ${draft.source}.`
+    : "Not checked: nothing in the brain holds these words. Only a person can confirm them.";
+
   const decidedNote =
     draft.status === "confirmed"
       ? `Confirmed by ${draft.approvedBy ?? "the owner"} as ${draft.factId ?? "a fact"} on ${draft.decided ?? ""}. The fact now lives in ${draft.target}.`
@@ -210,6 +216,7 @@ export function renderDraft(draft: FactDraft): string {
     `# Draft ${draft.id}`,
     "",
     `> ${decidedNote}`,
+    `> ${checkNote}`,
     "",
     `- ${draft.statement}`,
     "",
@@ -263,6 +270,8 @@ function parseDraft(path: string, text: string): FactDraft {
     source: meta.source ?? "",
     quote,
     statement,
+    checked: (meta.checked ?? "").trim() === "source",
+    proposedBy: meta.proposed_by || undefined,
     decided: meta.decided || undefined,
     approvedBy: meta.approved_by || undefined,
     factId: meta.fact_id || undefined,
@@ -424,6 +433,8 @@ export type ProposeInput = {
   category: string;
   origin?: string;
   target?: string;
+  /** Identity that proposed it, as the transport reported it. */
+  proposedBy?: string;
   now?: Date;
 };
 
@@ -487,16 +498,14 @@ export async function proposeFact(root: string, input: ProposeInput): Promise<Pr
     warnings.push(`${target} has no "## Ground truth" heading; the fact will be appended at the end of the file.`);
   }
 
-  if (SOURCE_PATH_RE.test(source)) {
-    let sourceText: string | null = null;
-    try {
-      sourceText = stripMetadata(await readFile(resolve(root, sourcePath), "utf8"));
-    } catch {
-      warnings.push(`source file ${sourcePath} not found; the quote cannot be checked until it exists.`);
-    }
-    if (sourceText !== null && !normalize(sourceText).includes(normalize(quote))) {
-      warnings.push(`quote not found in ${sourcePath}. The validator will reject this fact at confirmation.`);
-    }
+  // Can the brain check these words by itself? A wrong quote is refused here, at
+  // the point the agent can still fix it; anything uncheckable is still a draft.
+  const check = await checkProposal(root, { source, quote });
+  if (!check.checked && check.reason === "quote-not-found") {
+    throw new DraftError(check.message);
+  }
+  if (!check.checked && check.reason === "file-missing") {
+    warnings.push(check.message);
   }
 
   const duplicate = await findDuplicate(root, statement);
@@ -518,6 +527,8 @@ export async function proposeFact(root: string, input: ProposeInput): Promise<Pr
     source,
     quote,
     statement: `${statement} [CONFIRM]`,
+    checked: check.checked,
+    proposedBy: input.proposedBy,
   };
   draft.path = `${DRAFTS_DIR}/${draft.id}.md`;
   await writeDraft(root, draft);
@@ -555,21 +566,26 @@ async function findDuplicate(
   root: string,
   statement: string,
 ): Promise<{ id?: string; path: string; line: number; text: string; status: string } | null> {
-  const target = normalize(confirmedStatement(statement));
+  const target = confirmedStatement(statement);
   const claims = await buildClaimsIndex(root);
   for (const claim of claims) {
-    if (normalize(confirmedStatement(claim.text)) === target) {
-      const record = (await snapshotFacts(root)).records.find(
-        (item) => item.path === claim.path && item.line === claim.line,
-      );
-      return {
-        id: record?.id,
-        path: claim.path,
-        line: claim.line,
-        text: claim.text,
-        status: record?.status ?? claim.status,
-      };
+    const existing = confirmedStatement(claim.text);
+    if (
+      normalizeForDedupe(existing) !== normalizeForDedupe(target) &&
+      !isMostlyContained(target, existing)
+    ) {
+      continue;
     }
+    const record = (await snapshotFacts(root)).records.find(
+      (item) => item.path === claim.path && item.line === claim.line,
+    );
+    return {
+      id: record?.id,
+      path: claim.path,
+      line: claim.line,
+      text: claim.text,
+      status: record?.status ?? claim.status,
+    };
   }
   return null;
 }

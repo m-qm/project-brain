@@ -226,13 +226,19 @@ if (writeEnabled()) {
     {
       title: "List drafts",
       description:
-        "List the pending drafts, numbered from 1. The numbers are the ones a person types: ver N, ok N, no N, cambia N <texto nuevo>, and a new listing renumbers. Returns JSON `{ dir, status, count, drafts[] }`.",
+        "List the pending drafts, numbered from 1. The numbers are the ones a person types: ver N, ok N, no N, cambia N <texto nuevo>, and a new listing renumbers. Each draft says `checked`: true when the quote was found in the file the source names, false when nothing could check it. Returns JSON `{ dir, status, count, drafts[] }`.",
       inputSchema: {
         dir: dirField,
         status: z
           .enum(["draft", "confirmed", "rejected"])
           .optional()
           .describe("Which drafts to list. Default draft (pending). Only pending drafts are numbered."),
+        checked: z
+          .boolean()
+          .optional()
+          .describe(
+            "true lists the drafts whose quote was found in the file the source names; false the ones nothing could check.",
+          ),
       },
       annotations: readOnly,
     },

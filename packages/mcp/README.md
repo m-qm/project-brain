@@ -44,6 +44,7 @@ Writing is **off by default**. Started without `BRAIN_WRITE=1` (or `--write`), t
 The rules the server enforces:
 
 1. **An agent never writes a fact.** It proposes one. The proposal is a file in `brain/drafts/` carrying the `[CONFIRM]` marker, the exact words it came from, and the file or conversation it came from.
+   The proposal also says whether the brain could check it: `checked: source` when the quote is really in the file the source names, `checked: none` when there is no file to read (a call, a message, a price only the owner knows). A quote that is not in the file it cites is refused before a person is asked. Checked still means a draft: the check removes the doubt about the quote, never the yes.
 2. **Nothing reaches `brain/facts/` without a person's explicit yes.** `brain_confirm_draft` takes the draft and records which owner confirmed it. It is the only tool that writes a fact.
 3. **What enters is validated.** The fact goes in with the format from [FACT-FORMAT.md](../../FACT-FORMAT.md), and the same validator `brain validate` runs. If it does not pass, the file is put back exactly as it was and the draft stays open.
 4. **An existing fact is never overwritten.** If the brain already says the same thing, the write stops and nothing is touched. A correction is a new fact that supersedes the old one; this server does not do that yet.
@@ -90,11 +91,11 @@ brain_propose_fact({ dir?, statement, quote, source, category, origin?, target? 
 `statement` is the one sentence an agent may repeat; `[CONFIRM]` is added for you. `quote` is the exact words from the source that support it. `source` is a `brain/` or `docs/` path (optionally `#anchor`) or a ref such as `telegram:2026-12-29T10:00`, `email:<message-id>`, `call:2026-12-10`. `category` is one of `identity`, `product`, `offer`, `pricing`, `client`, `process`, `policy`, `voice`. `origin` is where the proposal came from when that is not the source. `target` is the facts file to write to, `brain/facts/project.md` by default. `warnings` flags a quote the source does not contain and a statement the brain already holds, before anyone tries to confirm.
 
 ```
-brain_list_drafts({ dir?, status? })
-  → { dir, status, count, drafts[{ n, id, status, created, origin, target, category, statement, quote, path }] }
+brain_list_drafts({ dir?, status?, checked? })
+  → { dir, status, count, drafts[{ n, id, status, created, origin, target, category, statement, quote, path, checked, proposedBy }] }
 ```
 
-Pending drafts first, numbered from 1. Only pending drafts are numbered.
+Pending drafts first, numbered from 1. Only pending drafts are numbered. `checked` filters to the drafts the brain could check (`true`) or the ones only a person can confirm (`false`).
 
 ```
 brain_confirm_draft({ dir?, id? | n?, statement?, dryRun? })
@@ -137,8 +138,8 @@ The same five moves have short commands, so a chat (Telegram, or any client rela
 
 | Command | Does |
 |---------|------|
-| `borradores` | Lists pending drafts, numbered |
-| `ver N` | One draft in full: the proposed fact, the source words, the file it came from |
+| `borradores` | Lists pending drafts, numbered, each marked `[comprobado]` or `[sin comprobar]` |
+| `ver N` | One draft in full: the proposed fact, whether it was checked, the source words, the file it came from |
 | `ok N` | Confirms, if the person is an owner: validates format and source, checks the clash with an earlier fact, and only then writes |
 | `no N` | Drops the draft |
 | `cambia N <texto nuevo>` | Replaces the draft's wording and shows it again, writing nothing |
@@ -151,7 +152,7 @@ The parser lives in `@agentkbase/core` (`parseDraftCommand`), so a transport can
 
 ```
 brain/drafts/
-  D-20261229T161500-ab12.md   one proposal, with [CONFIRM] and its provenance
+  D-20261229T161500-ab12.md   one proposal: [CONFIRM], checked or not, and its provenance
   .listing.json               the order of the last listing (gitignored)
 brain/access.md               the role table (gitignored in this public repo)
 brain/access.example.md       the shape to copy it from
@@ -169,11 +170,14 @@ target: brain/facts/project.md
 category: pricing
 source: docs/offer.md
 quote: "quoted after a call"
+checked: source
+proposed_by: telegram:000000000
 ---
 
 # Draft D-20261229T161500-ab12
 
 > A proposal, not knowledge yet. `brain_confirm_draft` turns it into a fact after the owner says yes; `brain_reject_draft` drops it.
+> Checked: the quote is in docs/offer.md.
 
 - The studio lamp is 180 euros, quoted after a call. [CONFIRM]
 ```

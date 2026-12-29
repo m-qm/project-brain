@@ -222,6 +222,8 @@ function draftView(draft: {
   statement: string;
   quote: string;
   path: string;
+  checked: boolean;
+  proposedBy?: string;
   approvedBy?: string;
   factId?: string;
 }) {
@@ -235,6 +237,8 @@ function draftView(draft: {
     statement: draft.statement,
     quote: draft.quote,
     path: draft.path,
+    checked: draft.checked,
+    proposedBy: draft.proposedBy,
     approvedBy: draft.approvedBy,
     factId: draft.factId,
   };
@@ -382,6 +386,7 @@ export async function brainProposeFact(args: {
       category: args.category,
       origin: args.origin,
       target: args.target,
+      proposedBy: actor.identity,
     });
     return ok(
       JSON.stringify(
@@ -406,6 +411,7 @@ export async function brainProposeFact(args: {
 export async function brainListDrafts(args: {
   dir?: string;
   status?: string;
+  checked?: boolean;
 }): Promise<ToolTextResult> {
   try {
     const root = await resolveBrainDir(args.dir);
@@ -413,7 +419,11 @@ export async function brainListDrafts(args: {
     const status = allowed.includes(args.status as DraftStatus)
       ? (args.status as DraftStatus)
       : "draft";
-    const drafts = await listDrafts(root, { status });
+    const all = await listDrafts(root, { status });
+    const drafts =
+      typeof args.checked === "boolean"
+        ? all.filter((draft) => draft.checked === args.checked)
+        : all;
     const numbered = status === "draft";
     if (numbered) await recordListing(root, drafts);
     return ok(
@@ -423,7 +433,7 @@ export async function brainListDrafts(args: {
           status,
           count: drafts.length,
           note: numbered
-            ? "The numbers are the ones a person uses: ver N, ok N, no N, cambia N <texto nuevo>. They refer to this listing."
+            ? "The numbers are the ones a person uses: ver N, ok N, no N, cambia N <texto nuevo>. They refer to this listing. checked: true means the quote was found in the file the source names; either way an owner confirms."
             : "Only pending drafts are numbered; these are for the record.",
           drafts: drafts.map((draft, index) => ({
             ...(numbered ? { n: index + 1 } : {}),
@@ -491,6 +501,9 @@ export async function brainConfirmDraft(args: {
             source: result.fact.source,
             quote: result.fact.quote,
             approvedBy: result.draft.approvedBy,
+            checked: result.draft.checked
+              ? `the quote was found in ${result.fact.source}, so the brain checked it`
+              : "nothing could check the quote; the owner took it on their own word",
             note: "The fact was written with confidence: confirmed and status: active because an owner confirmed it. Nothing was committed: the change is in the working tree for the owner to commit.",
           },
           validation: result.validation,
