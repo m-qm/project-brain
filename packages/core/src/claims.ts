@@ -10,11 +10,29 @@ export type BrainClaim = {
   line: number;
   status: ClaimStatus;
   section: string;
+  /** `id` from the provenance block, when the fact uses the fact format. */
+  id?: string;
+  /** Retired, or invalidated because a fact it depends on was revoked. Agents must not repeat it. */
+  invalidated?: boolean;
 };
 
 const CONFIRM_RE = /\[(?:CONFIRM|CONFIRMAR)\]/i;
 const BULLET_RE = /^(\*|-)\s+/;
 const HEADING_RE = /^(#{1,3})\s+(.+)$/;
+const META_RE = /^\s{2,}([a-z][a-z0-9_]*)\s*:\s*(.*)$/;
+
+/** The `key: value` block indented under a bullet, if any (see FACT-FORMAT.md). */
+function factMetaBelow(lines: string[], from: number): Record<string, string> {
+  const meta: Record<string, string> = {};
+  for (let i = from; i < lines.length; i++) {
+    const raw = lines[i];
+    if (raw.trim() === "") continue;
+    const match = raw.match(META_RE);
+    if (!match) break;
+    meta[match[1]] = match[2].trim();
+  }
+  return meta;
+}
 
 function claimStatus(line: string, path: string): ClaimStatus {
   if (CONFIRM_RE.test(line) || path === "brain/open-questions.md") return "confirm";
@@ -40,13 +58,18 @@ export function parseClaimsFromMarkdown(relPath: string, text: string): BrainCla
     if (!isBullet && !isOpenQuestions) continue;
     const body = line.replace(BULLET_RE, "").trim();
     if (!body || body === "(none yet — add items the agent must not guess)") continue;
-    claims.push({
+    const meta = factMetaBelow(lines, i + 1);
+    const claim: BrainClaim = {
       text: body,
       path: relPath,
       line: i + 1,
       status: claimStatus(body, relPath),
       section,
-    });
+    };
+    if (meta.id) claim.id = meta.id;
+    // A retired fact is revoked; an invalidated one rests on something revoked.
+    if (meta.status === "retired" || Boolean(meta.invalidated_on)) claim.invalidated = true;
+    claims.push(claim);
   }
   return claims;
 }
@@ -72,6 +95,7 @@ export function searchClaimsLegacy(claims: BrainClaim[], query: string, limit = 
   if (terms.length === 0) return [];
   const scored: ClaimSearchHit[] = [];
   for (const claim of claims) {
+    if (claim.invalidated) continue;
     const hay = `${claim.section} ${claim.text}`.toLowerCase();
     if (!terms.some((t) => hay.includes(t))) continue;
     const hay2 = `${claim.text} ${claim.section}`.toLowerCase();
@@ -102,8 +126,10 @@ export function searchClaimsDetailed(
 ): ClaimSearchDetail {
   const rewrite = rewriteQuery(query, opts);
   if (rewrite.terms.length === 0) return { hits: [], rewrite, coverage: 0 };
+  // Revoked and invalidated facts are not offered as answers (see FACT-FORMAT.md).
+  const usable = claims.filter((c) => !c.invalidated);
   const index = buildBm25(
-    claims.map((c, i) => ({
+    usable.map((c, i) => ({
       id: String(i),
       text: `${c.section} ${c.text}`,
       boost: (c.path.startsWith("brain/facts/") ? 1.3 : 1) * (c.status === "confirm" ? 0.8 : 1),
@@ -111,7 +137,7 @@ export function searchClaimsDetailed(
   );
   const ranked = index.score(rewrite.terms, rewrite.expansions);
   const hits = ranked
-    .map((h) => ({ ...claims[Number(h.id)], score: Math.round(h.score * 1000) / 1000 }))
+    .map((h) => ({ ...usable[Number(h.id)], score: Math.round(h.score * 1000) / 1000 }))
     .slice(0, limit);
   let coverage = 0;
   if (ranked.length > 0) {
