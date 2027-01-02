@@ -59,6 +59,12 @@ export function pageMeta(
       locale: locale === "es" ? "es_ES" : "en_US",
       images: [OG_IMAGE],
     },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [OG_IMAGE.url],
+    },
   };
 }
 
