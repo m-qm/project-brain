@@ -43,6 +43,10 @@ export type FactRecord = {
   source: string;
   /** Verbatim words from the source that support the statement. */
   quote: string;
+  /** Ids of the facts this one rests on (`depends_on`). */
+  dependsOn?: string[];
+  /** ISO date the fact was invalidated because a fact it depends on was revoked. */
+  invalidatedOn?: string;
   /** Id of the fact this one replaces. */
   supersedes?: string;
   /** ISO date the fact was retired (`/olvida`). */
@@ -61,6 +65,8 @@ export type FactFormatReport = {
   records: FactRecord[];
   /** Bullets in `brain/facts/` with no provenance block (pre-format facts). */
   legacyBullets: number;
+  /** Ids an agent must not repeat: retired, invalidated, or resting on one of those. */
+  blockedIds: string[];
 };
 
 const ID_RE = /^F-\d{4,6}$/;
@@ -73,7 +79,13 @@ const SOURCE_PATH_RE = /^(?:brain|docs)\/[^\s]+$/;
 const SOURCE_SCHEME_RE = /^[a-z][a-z0-9+.-]*:\S+$/;
 
 const REQUIRED_KEYS = ["id", "date", "category", "confidence", "status", "source", "quote"] as const;
-const KNOWN_KEYS = new Set<string>([...REQUIRED_KEYS, "supersedes", "retired_on"]);
+const KNOWN_KEYS = new Set<string>([
+  ...REQUIRED_KEYS,
+  "supersedes",
+  "retired_on",
+  "depends_on",
+  "invalidated_on",
+]);
 
 const MAX_STATEMENT_CHARS = 400;
 const MIN_QUOTE_CHARS = 6;
@@ -81,6 +93,14 @@ const MAX_QUOTE_CHARS = 400;
 
 function normalize(text: string): string {
   return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/** `depends_on: F-0002, F-0003` reads as `["F-0002", "F-0003"]`. */
+function parseIdList(value: string): string[] {
+  return value
+    .split(/[,\s]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 function isRealDate(value: string): boolean {
@@ -177,6 +197,8 @@ export function parseFactRecordsFromMarkdown(
     };
     if (meta.supersedes) record.supersedes = meta.supersedes;
     if (meta.retired_on) record.retiredOn = meta.retired_on;
+    if (meta.depends_on !== undefined) record.dependsOn = parseIdList(meta.depends_on);
+    if (meta.invalidated_on) record.invalidatedOn = meta.invalidated_on;
 
     // Keep the raw keys around for key-level validation without widening the
     // public record type.
@@ -204,6 +226,10 @@ export function renderFactRecord(record: FactRecord): string {
     `  source: ${record.source}`,
     `  quote: "${quote}"`,
   ];
+  if (record.dependsOn && record.dependsOn.length > 0) {
+    lines.push(`  depends_on: ${record.dependsOn.join(", ")}`);
+  }
+  if (record.invalidatedOn) lines.push(`  invalidated_on: ${record.invalidatedOn}`);
   if (record.supersedes) lines.push(`  supersedes: ${record.supersedes}`);
   if (record.retiredOn) lines.push(`  retired_on: ${record.retiredOn}`);
   return `${lines.join("\n")}\n`;
@@ -325,6 +351,192 @@ function checkRecord(
     }
   }
 
+  if (record.dependsOn !== undefined) {
+    if (record.dependsOn.length === 0) {
+      push("error", "`depends_on` is empty; list the ids this fact rests on, or drop the field.");
+    }
+    const seen = new Set<string>();
+    for (const dep of record.dependsOn) {
+      if (!ID_RE.test(dep)) {
+        push("error", `depends_on \`${dep}\` must look like F-0001.`);
+      } else if (dep === record.id) {
+        push("error", `fact \`${record.id}\` cannot depend on itself.`);
+      } else if (seen.has(dep)) {
+        push("error", `depends_on repeats \`${dep}\`.`);
+      }
+      seen.add(dep);
+    }
+  }
+
+  if (record.invalidatedOn !== undefined) {
+    if (!record.dependsOn || record.dependsOn.length === 0) {
+      push(
+        "error",
+        "`invalidated_on` needs `depends_on`: only a fact that rests on another can be invalidated by it.",
+      );
+    }
+    if (!isRealDate(record.invalidatedOn)) {
+      push("error", `invalidated_on \`${record.invalidatedOn}\` must be a real calendar date as YYYY-MM-DD.`);
+    } else {
+      if (isRealDate(record.date) && record.invalidatedOn < record.date) {
+        push("error", "invalidated_on is before date.");
+      }
+      if (record.invalidatedOn > today) {
+        push("error", `invalidated_on \`${record.invalidatedOn}\` is in the future (today is ${today}).`);
+      }
+    }
+    if (record.status === "retired") {
+      push("error", "`invalidated_on` is not allowed when status is `retired`; retiring already stops the fact.");
+    }
+  }
+
+  return issues;
+}
+
+export type FactDependencyState = {
+  /** Ids of facts revoked with `status: retired`. */
+  revoked: Set<string>;
+  /** Ids of facts that carry `invalidated_on`. */
+  invalidated: Set<string>;
+  /** Revoked, invalidated, and everything resting on them, transitively. */
+  blocked: Set<string>;
+};
+
+/**
+ * Which facts an agent may still repeat. Revoking a fact (`status: retired`) or
+ * invalidating one takes down every fact that declares it in `depends_on`, and
+ * that propagates down the chain.
+ */
+export function computeFactDependencyState(records: FactRecord[]): FactDependencyState {
+  const revoked = new Set<string>();
+  const invalidated = new Set<string>();
+  for (const record of records) {
+    if (record.status === "retired") revoked.add(record.id);
+    if (record.invalidatedOn) invalidated.add(record.id);
+  }
+  const blocked = new Set<string>([...revoked, ...invalidated]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const record of records) {
+      if (blocked.has(record.id)) continue;
+      if ((record.dependsOn ?? []).some((dep) => blocked.has(dep))) {
+        blocked.add(record.id);
+        changed = true;
+      }
+    }
+  }
+  return { revoked, invalidated, blocked };
+}
+
+/** Every dependency loop, as `[F-0001, F-0002, F-0001]`. */
+function findDependencyCycles(records: FactRecord[], byId: Map<string, FactRecord>): string[][] {
+  const state = new Map<string, 1 | 2>();
+  const stack: string[] = [];
+  const cycles: string[][] = [];
+  const seen = new Set<string>();
+
+  const visit = (id: string) => {
+    const record = byId.get(id);
+    if (!record) return;
+    state.set(id, 1);
+    stack.push(id);
+    for (const dep of record.dependsOn ?? []) {
+      const depState = state.get(dep);
+      if (depState === 1) {
+        const loop = [...stack.slice(stack.indexOf(dep)), dep];
+        const key = [...new Set(loop)].sort().join(",");
+        if (!seen.has(key)) {
+          seen.add(key);
+          cycles.push(loop);
+        }
+      } else if (!depState) {
+        visit(dep);
+      }
+    }
+    stack.pop();
+    state.set(id, 2);
+  };
+
+  for (const record of records) if (!state.get(record.id)) visit(record.id);
+  return cycles;
+}
+
+/** Checks that need the whole graph: the dependency exists, no loops, revocation carries. */
+function checkDependencies(records: FactRecord[], byId: Map<string, FactRecord>): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const state = computeFactDependencyState(records);
+
+  for (const loop of findDependencyCycles(records, byId)) {
+    const first = byId.get(loop[0]);
+    const at = first ? `${first.path}:${first.line}` : "brain/facts/";
+    issues.push({
+      level: "error",
+      message: `${at} facts ${loop.join(" → ")} form a dependency cycle; a fact cannot rest on itself.`,
+    });
+  }
+
+  for (const record of records) {
+    const deps = record.dependsOn ?? [];
+    if (deps.length === 0) continue;
+    const at = `${record.path}:${record.line}`;
+
+    for (const dep of deps) {
+      if (!ID_RE.test(dep)) continue;
+      const target = byId.get(dep);
+      if (!target) {
+        issues.push({
+          level: "error",
+          message: `${at} fact \`${record.id}\` depends on \`${dep}\`, which is not a fact in brain/facts/.`,
+        });
+        continue;
+      }
+      if (target.status === "superseded") {
+        issues.push({
+          level: "warn",
+          message: `${at} fact \`${record.id}\` depends on \`${dep}\`, which is superseded; point at the fact that supersedes it.`,
+        });
+      }
+      if (target.confidence === "confirm") {
+        issues.push({
+          level: "warn",
+          message: `${at} fact \`${record.id}\` rests on \`${dep}\`, which is still [CONFIRM]; confirm it before relying on this one.`,
+        });
+      }
+      if (record.invalidatedOn && isRealDate(record.invalidatedOn)) {
+        const since = target.status === "retired" ? target.retiredOn : target.invalidatedOn;
+        if (since && isRealDate(since) && record.invalidatedOn < since) {
+          issues.push({
+            level: "error",
+            message: `${at} invalidated_on \`${record.invalidatedOn}\` is before \`${dep}\` stopped being usable (\`${since}\`).`,
+          });
+        }
+      }
+    }
+
+    if (record.status === "retired") continue;
+
+    const blocking = deps.filter((dep) => state.blocked.has(dep));
+    if (blocking.length > 0 && !record.invalidatedOn) {
+      const dep = blocking[0];
+      const target = byId.get(dep);
+      const why =
+        target?.status === "retired"
+          ? `was revoked${target.retiredOn ? ` on ${target.retiredOn}` : ""}`
+          : `is invalidated${target?.invalidatedOn ? ` on ${target.invalidatedOn}` : ""}`;
+      issues.push({
+        level: "error",
+        message: `${at} fact \`${record.id}\` depends on \`${dep}\`, which ${why}; set \`invalidated_on: YYYY-MM-DD\` on \`${record.id}\` or retire it.`,
+      });
+    }
+    if (record.invalidatedOn && blocking.length === 0) {
+      issues.push({
+        level: "error",
+        message: `${at} fact \`${record.id}\` is invalidated, but nothing it depends on is revoked or invalidated; drop \`invalidated_on\`.`,
+      });
+    }
+  }
+
   return issues;
 }
 
@@ -425,8 +637,19 @@ export async function validateFactFormatInDir(
     });
   }
 
+  issues.push(...checkDependencies(records, byId));
+
+  const dependencyState = computeFactDependencyState(records);
+  const blockedIds = [...dependencyState.blocked].sort();
+  if (blockedIds.length > 0) {
+    issues.push({
+      level: "warn",
+      message: `Blocked: ${blockedIds.join(", ")} are retired, invalidated or rest on one that is. Agents must not repeat them; see \`depends_on\` in FACT-FORMAT.md.`,
+    });
+  }
+
   const ok = !issues.some((issue) => issue.level === "error");
-  return { ok, issues, records, legacyBullets };
+  return { ok, issues, records, legacyBullets, blockedIds };
 }
 
 /** Convenience wrapper matching the shape the CLI prints for `brain validate`. */

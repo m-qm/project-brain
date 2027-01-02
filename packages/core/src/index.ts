@@ -51,6 +51,7 @@ export {
 export { buildBriefFromDir } from "./brief-from-dir.js";
 export {
   FACT_CATEGORIES,
+  computeFactDependencyState,
   parseFactRecordsFromMarkdown,
   renderFactRecord,
   splitFactSource,
@@ -58,6 +59,7 @@ export {
   validateFactFormatInDir,
   type FactCategory,
   type FactConfidence,
+  type FactDependencyState,
   type FactFormatReport,
   type FactRecord,
   type FactStatus,

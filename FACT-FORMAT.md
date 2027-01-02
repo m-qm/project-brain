@@ -39,6 +39,8 @@ read it exactly as before. The metadata lines are not bullets, so the claims par
 | `status` | yes | `active`, `superseded` or `retired`. |
 | `source` | yes | `brain/...` or `docs/...` path (optionally `#anchor`), or a ref like `telegram:2026-12-15T12:10`, `email:<message-id>`, `commit:4f68036`, `call:2026-12-10`. |
 | `quote` | yes | Verbatim words from the source that support the statement, in double quotes. |
+| `depends_on` | no | Ids of the facts this one rests on: `F-0002, F-0003`. |
+| `invalidated_on` | no | `YYYY-MM-DD`, only when a fact it depends on was revoked. See below. |
 | `supersedes` | no | Id of the fact this one replaces. |
 | `retired_on` | no | `YYYY-MM-DD`, only when `status: retired`. |
 
@@ -58,11 +60,18 @@ Errors:
 - `quote` not found in the file named by `source` (whitespace and case are ignored; the record's own metadata lines are ignored, so a fact cannot cite itself)
 - `supersedes` pointing at an id that does not exist, at itself, at a fact that is not `superseded`, or two facts superseding the same id
 - a fact that supersedes another must itself be `active`
+- `depends_on` with a malformed id, an empty list, a repeated id, or the fact's own id
+- `depends_on` pointing at an id that is not a fact in `brain/facts/`, or a loop of facts depending on each other
+- a fact that depends on a revoked (`retired`) or invalidated fact without being `retired` or carrying `invalidated_on`
+- `invalidated_on` without `depends_on`, on a `retired` fact, not a real date, in the future, before `date`, before the fact it depends on stopped being usable, or when nothing it depends on is revoked or invalidated
 
 Warnings:
 
 - a source file that does not exist (the quote cannot be checked)
 - a `superseded` fact nothing points at
+- a fact that depends on a `superseded` fact (point at the replacement instead)
+- a fact that depends on a `[CONFIRM]` fact
+- a summary line naming every blocked fact (`Blocked: F-0001, F-0004 …`)
 - legacy bullets with no metadata block, reported once as a count, only when at least one record exists
 
 The last one keeps adoption gradual: a brain that has not started using records stays silent, and a
@@ -89,7 +98,62 @@ A correction does not edit a fact in place: it opens a substitution.
 2. A new fact gets a new `id`, a new `date`, and `supersedes: F-0001`.
 
 Forgetting (`/olvida`) is `status: retired` plus `retired_on: YYYY-MM-DD`. A retired fact stays in
-git and leaves the prompt. Nothing is deleted, so `git revert` undoes any of it.
+git and leaves the prompt. Nothing is deleted, so `git revert` undoes any of it. Forgetting a fact
+other facts rest on is a revocation: `brain validate` then fails those facts until someone answers
+them (next section).
+
+## Dependencies and revocation
+
+A fact can say which other facts it rests on. That is how a revocation reaches the facts built on
+top of it: revoke the price, and the proposal that quotes it stops being repeatable.
+
+```markdown
+- The setup is quoted after a start call; there is no public price.
+
+  id: F-0004
+  date: 2026-12-15
+  category: pricing
+  confidence: confirmed
+  status: active
+  source: brain/facts/project.md#offer
+  quote: "quoted after a start call"
+  depends_on: F-0001
+```
+
+Two fields, one rule.
+
+1. `depends_on` lists the ids this fact rests on. A fact that declares it is only as good as the
+   facts under it.
+2. Revoking one of those (`status: retired` plus `retired_on`) makes every fact above it unusable.
+   `brain validate` fails those facts, names the one that took them down, and says what to do:
+
+       ERROR: brain/facts/offer.md:12 fact `F-0007` depends on `F-0004`, which was revoked on 2026-12-20; set `invalidated_on: YYYY-MM-DD` on `F-0007` or retire it.
+
+   The owner has two answers: retire the dependent fact too (it no longer holds), or keep its text
+   and record the day it stopped being true:
+
+   ```markdown
+     invalidated_on: 2026-12-21
+   ```
+
+   That is the second field. It marks the fact as out of use without deleting what was believed
+   before: `status` stays `active`, so the text, the source and the quote stay auditable.
+
+The chain carries. If `F-0007` is invalidated, anything with `depends_on: F-0007` is blocked too,
+however long the chain is. `invalidated_on` cannot predate the fact itself, or the day the fact it
+depends on stopped being usable.
+
+What the readers do with it:
+
+- `brain validate` reports every blocked fact once (`Blocked: F-0004, F-0007`) and fails the ones
+  nobody has answered.
+- `brain search`, `brain ask` and the MCP search tools stop offering retired and invalidated facts,
+  so an agent asks a person instead of repeating a fact that no longer holds.
+- `brain claims` still lists them, flagged `[INVALIDATED]`, so the file stays auditable.
+- `brain brief` shows the record as written, `invalidated_on` included.
+
+What it does not do yet: nothing infers dependencies for you. A fact declares its own `depends_on`,
+and the validator only checks that what it declares exists, makes sense and has been answered.
 
 ## What the distiller produces
 
@@ -136,3 +200,7 @@ From `brain/facts/project.md`, once the owner records it:
 - `quote` is checked against a file inside the brain. For `telegram:` or `email:` sources the quote
   is trusted until the queue keeps a copy of the message it cites.
 - Nothing enforces that ids are unique across branches before merge; a merge conflict is the signal.
+- `depends_on` is declared by hand. Nothing proposes the dependency graph, and nothing checks a
+  fact's dependencies against a new version of the fact it rests on: a correction opens a new id
+  (`supersedes`), and the facts above it keep pointing at the old one until someone updates them.
+  `brain validate` warns when that happens.
