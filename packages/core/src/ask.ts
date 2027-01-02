@@ -8,7 +8,7 @@ export type AskDecision = "pass" | "ask_human";
 export type LoopAction = AskDecision | "retrieve_again" | "revise";
 
 export type AskGap = {
-  code: "missing_price" | "uncovered" | "no_story" | "confirm" | "refused" | "low_retrieval";
+  code: "missing_price" | "uncovered" | "no_story" | "confirm" | "refused" | "low_retrieval" | "step_limit";
   detail: string;
 };
 
@@ -57,6 +57,12 @@ export type AskResult = {
   issues: AskIssue[];
   loops: LoopAction[];
   decision: AskDecision;
+  /** Steps the loop took, counting the decision that ended it. */
+  steps: number;
+  /** The step cap this task ran under. */
+  maxSteps: number;
+  /** True when the cap stopped the task, not the plan's own budgets. */
+  stoppedByLimit: boolean;
   draft: WorkerDraft;
   /** Retrieval confidence for fact questions (BM25 + rewrite). Absent for story and draft routes. */
   retrieval?: RetrievalConfidence;
@@ -117,6 +123,24 @@ const DRAFT_RE = /\b(draft|linkedin|article|caption|write\s+(?:a|an|the))\b/i;
 const STORY_RE = /\b(how did we|why did we|what did we (?:build|ship)|story)\b/i;
 const PRICE_ASK_RE = /\b(how much|what(?:'s| is) the (?:price|cost)|what does it cost)\b/i;
 const MAX_EVIDENCE = 8;
+
+/** Steps one task may take before the loop stops and hands back what it has. */
+export const DEFAULT_MAX_STEPS = 8;
+
+export type AskOptions = {
+  /** Hard cap on steps for this task. Every retrieve or revise is one step. */
+  maxSteps?: number;
+  /** Per-action budgets. The plan carries its own defaults. */
+  maxRetrieve?: number;
+  maxRevise?: number;
+};
+
+/** What the loop spent, and whether the cap is what ended it. */
+export type StepBudget = {
+  steps: number;
+  maxSteps: number;
+  stoppedByLimit: boolean;
+};
 
 export function planTask(question: string): BrainPlan {
   const text = question.trim();
@@ -193,7 +217,11 @@ export function questionTerms(question: string): string[] {
   return terms;
 }
 
-export async function askFromDir(dir: string, question: string): Promise<AskResult & { dir: string }> {
+export async function askFromDir(
+  dir: string,
+  question: string,
+  options: AskOptions = {},
+): Promise<AskResult & { dir: string }> {
   const plan = planTask(question);
   if (!plan.question) throw new Error("Question is empty.");
 
@@ -238,21 +266,26 @@ export async function askFromDir(dir: string, question: string): Promise<AskResu
   let retrievesUsed = 0;
   let revisesUsed = 0;
   const loops: LoopAction[] = [];
+  const maxSteps = positiveWhole(options.maxSteps, DEFAULT_MAX_STEPS, "maxSteps");
+  const maxRetrieve = positiveWhole(options.maxRetrieve, plan.stop.maxRetrieve, "maxRetrieve");
+  const maxRevise = positiveWhole(options.maxRevise, plan.stop.maxRevise, "maxRevise");
+  let steps = 0;
 
   const mergedGaps = () =>
     filterConfirmGapsWhenFactsAnswer(plan.question, [...hardGaps, ...softGaps], evidence);
 
-  while (loops.length < 4) {
+  while (steps < maxSteps) {
     const action = decideLoop({
       route: plan.route,
       gaps: mergedGaps(),
       evalCodes: issues.map((issue) => issue.code),
       retrievesUsed,
       revisesUsed,
-      maxRetrieve: plan.stop.maxRetrieve,
-      maxRevise: plan.stop.maxRevise,
+      maxRetrieve,
+      maxRevise,
     });
     loops.push(action);
+    steps += 1;
     if (action === "retrieve_again") {
       retrievesUsed += 1;
       const wider = await searchTerms(dir, terms, "brain/");
@@ -272,15 +305,43 @@ export async function askFromDir(dir: string, question: string): Promise<AskResu
       continue;
     }
     return withRetrieval(
-      holdIfRefused(finish(dir, plan, reads, evidence, mergedGaps(), issues, loops, action), refused),
+      holdIfRefused(
+        finish(dir, plan, reads, evidence, mergedGaps(), issues, loops, action, {
+          steps,
+          maxSteps,
+          stoppedByLimit: false,
+        }),
+        refused,
+      ),
       retrieval,
     );
   }
 
+  // The cap stopped the task, not the plan. Hand back the evidence gathered so far and say why.
   return withRetrieval(
-    holdIfRefused(finish(dir, plan, reads, evidence, mergedGaps(), issues, loops, "ask_human"), refused),
+    holdIfRefused(
+      finish(dir, plan, reads, evidence, mergedGaps(), issues, loops, "ask_human", {
+        steps,
+        maxSteps,
+        stoppedByLimit: true,
+      }),
+      refused,
+    ),
     retrieval,
   );
+}
+
+function positiveWhole(value: number | undefined, fallback: number, name: string): number {
+  if (value === undefined) return fallback;
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`${name} must be a positive whole number, got ${String(value)}.`);
+  }
+  return value;
+}
+
+/** Said out loud, so a cut task never looks like a finished one. */
+export function stepLimitDetail(budget: StepBudget): string {
+  return `Stopped at the step limit: ${budget.steps} of ${budget.maxSteps} steps used. The task is not finished, so this returns the evidence gathered so far instead of a draft. Raise maxSteps to let it keep going.`;
 }
 
 function withRetrieval<T extends AskResult>(result: T, retrieval?: RetrievalConfidence): T {
@@ -308,8 +369,20 @@ function finish(
   issues: AskIssue[],
   loops: LoopAction[],
   decision: AskDecision,
+  budget: StepBudget,
 ): AskResult & { dir: string } {
-  const base = { dir, plan, reads, evidence, gaps, issues, loops, decision };
+  const detail = budget.stoppedByLimit ? stepLimitDetail(budget) : "";
+  const base = {
+    dir,
+    plan,
+    reads,
+    evidence,
+    gaps: budget.stoppedByLimit ? [...gaps, { code: "step_limit" as const, detail }] : gaps,
+    issues: budget.stoppedByLimit ? [...issues, { code: "step_limit", detail }] : issues,
+    loops,
+    decision,
+    ...budget,
+  };
   return { ...base, draft: draftFromAsk(base) };
 }
 
