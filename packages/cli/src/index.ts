@@ -30,6 +30,7 @@ import {
   EMPTY_BRAIN_INPUT,
   loadBrainInputFromDir,
   suggestGapFills,
+  DEFAULT_MAX_STEPS,
   type BrainInput,
   type ExtractScanMode,
 } from "@agentkbase/core";
@@ -54,6 +55,22 @@ function traceHost(url: string): string {
   } catch {
     return "invalid-url";
   }
+}
+
+/**
+ * The step cap for one task: the flag, then BRAIN_MAX_STEPS, then the core default.
+ * Returns null when it already printed why the value is unusable.
+ */
+function readMaxSteps(raw?: string): number | null {
+  const value = raw ?? process.env.BRAIN_MAX_STEPS;
+  if (value === undefined || value.trim() === "") return DEFAULT_MAX_STEPS;
+  const parsed = Number(value.trim());
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    console.error(`Max steps must be a positive whole number, got "${value}".`);
+    process.exitCode = 1;
+    return null;
+  }
+  return parsed;
 }
 
 type TemplateName = "studio" | "software";
@@ -250,28 +267,40 @@ program
   .argument("[question]", "Question a client would ask")
   .option("--dir <path>", "Brain root directory", ".")
   .option("--text <text>", "Question text, instead of the argument")
-  .action(async (question: string | undefined, opts: { dir: string; text?: string }) => {
+  .option(
+    "--max-steps <n>",
+    `Steps one task may take before it stops with what it has (default ${DEFAULT_MAX_STEPS}, or BRAIN_MAX_STEPS)`,
+  )
+  .action(async (question: string | undefined, opts: { dir: string; text?: string; maxSteps?: string }) => {
     const text = (opts.text ?? question ?? "").trim();
     if (!text) {
       console.error("Pass a question or --text.");
       process.exitCode = 1;
       return;
     }
+    const maxSteps = readMaxSteps(opts.maxSteps);
+    if (maxSteps === null) return;
     const result = await observeCommand(
       "brain_ask",
-      { query: text },
-      () => askFromDir(resolve(opts.dir), text),
+      { query: text, maxSteps },
+      () => askFromDir(resolve(opts.dir), text, { maxSteps }),
       (value) => ({
         ok: value.decision === "pass",
         route: value.plan.route,
         decision: value.decision,
         loops: value.loops,
+        steps: value.steps,
+        maxSteps: value.maxSteps,
+        stoppedByLimit: value.stoppedByLimit,
         draft: value.draft.status,
         gapCodes: value.gaps.map((gap) => gap.code),
         paths: value.reads,
       }),
     );
     console.log(JSON.stringify(result, null, 2));
+    if (result.stoppedByLimit) {
+      console.error(`Stopped at the step limit (${result.steps} of ${result.maxSteps}); this task is not finished.`);
+    }
     if (result.decision !== "pass") process.exitCode = 1;
   });
 
@@ -315,19 +344,25 @@ queue
   .option("--dir <path>", "Brain root directory", ".")
   .option("--text <text>", "Question text, instead of the argument")
   .option("--queue <path>", "Queue directory, outside brain/")
-  .action(async (question: string | undefined, opts: { dir: string; text?: string; queue?: string }) => {
+  .option(
+    "--max-steps <n>",
+    `Steps one task may take before it stops with what it has (default ${DEFAULT_MAX_STEPS}, or BRAIN_MAX_STEPS)`,
+  )
+  .action(async (question: string | undefined, opts: { dir: string; text?: string; queue?: string; maxSteps?: string }) => {
     const text = (opts.text ?? question ?? "").trim();
     if (!text) {
       console.error("Pass a question or --text.");
       process.exitCode = 1;
       return;
     }
+    const maxSteps = readMaxSteps(opts.maxSteps);
+    if (maxSteps === null) return;
     const paths = queuePaths(opts.dir, opts.queue);
     const result = await observeCommand(
       "brain_queue_add",
-      { query: text },
+      { query: text, maxSteps },
       async () => {
-        const asked = await askFromDir(paths.brainRoot, text);
+        const asked = await askFromDir(paths.brainRoot, text, { maxSteps });
         return enqueueDraft({
           brainRoot: paths.brainRoot,
           queueDir: paths.queueDir,

@@ -80,7 +80,10 @@ export {
   draftFromAsk,
   planTask,
   questionTerms,
+  stepLimitDetail,
+  DEFAULT_MAX_STEPS,
   type AskDecision,
+  type AskOptions,
   type LoopAction,
   type LoopState,
   type AskEvidence,
@@ -88,6 +91,7 @@ export {
   type AskResult,
   type AskRoute,
   type BrainPlan,
+  type StepBudget,
   type WorkerDraft,
 } from "./ask.js";
 export {
