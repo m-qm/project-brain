@@ -1,5 +1,7 @@
 # @agentkbase/mcp
 
+![Agent KBase: the knowledge base your AI agents read before they speak for you](https://raw.githubusercontent.com/m-qm/project-brain/main/apps/web/public/og/agentkbase-1200x630.png)
+
 Read-only MCP server for an Agent KBase `brain/` directory: the facts your agent reads before it answers, in git, over stdio.
 
 The server never writes. It answers from the markdown in `brain/` and says when something is still an open `[CONFIRM]` question. Part of [Agent KBase](https://agentkbase.com).
