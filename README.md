@@ -7,6 +7,8 @@ Open source **agent knowledge base** for Cursor: curated facts in git (`brain/`)
 [![npm version](https://img.shields.io/npm/v/@agentkbase/cli.svg)](https://www.npmjs.com/package/@agentkbase/cli)
 [![GitHub](https://img.shields.io/github/stars/m-qm/project-brain?style=social)](https://github.com/m-qm/project-brain)
 
+![Agent KBase: the knowledge base your AI agents read before they speak for you](https://raw.githubusercontent.com/m-qm/project-brain/main/apps/web/public/og/agentkbase-1200x630.png)
+
 *GitHub repo:* [`m-qm/project-brain`](https://github.com/m-qm/project-brain). Not affiliated with [projectbrain.tools](https://www.projectbrain.tools/).
 
 ## Install (npm)
