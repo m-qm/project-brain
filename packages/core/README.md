@@ -1,5 +1,7 @@
 # @agentkbase/core
 
+![Agent KBase: the knowledge base your AI agents read before they speak for you](https://raw.githubusercontent.com/m-qm/project-brain/main/apps/web/public/og/agentkbase-1200x630.png)
+
 The library behind [`@agentkbase/cli`](https://www.npmjs.com/package/@agentkbase/cli) and [`@agentkbase/mcp`](https://www.npmjs.com/package/@agentkbase/mcp): pack, validate, brief, zip and website extract for an Agent KBase `brain/` directory.
 
 A brain is plain markdown in your repo. This package turns it into something an agent can use: a token-bounded brief, a pass/fail check, a searchable claim index, a zip for the web wizard. Part of [Agent KBase](https://agentkbase.com).
