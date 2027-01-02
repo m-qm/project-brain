@@ -1,5 +1,7 @@
 # @agentkbase/cli
 
+![Agent KBase: the knowledge base your AI agents read before they speak for you](https://raw.githubusercontent.com/m-qm/project-brain/main/apps/web/public/og/agentkbase-1200x630.png)
+
 The `brain` command: draft a knowledge base for your project from a public site, then check it before an agent reads it.
 
 Facts live as markdown in your repo (`brain/`). The CLI scaffolds them, validates them, and prints a token-bounded brief an agent can paste or read from disk. Part of [Agent KBase](https://agentkbase.com).
