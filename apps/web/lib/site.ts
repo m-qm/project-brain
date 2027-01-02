@@ -11,6 +11,17 @@ export const SITE_TITLE = "Agent KBase · The Knowledge Layer Every Agent Reads"
 export const SITE_DESCRIPTION =
   "Agent KBase is the knowledge layer for a studio or a small consultancy. Paste your site, correct the draft, and every agent reads the same base.";
 
+/**
+ * Link preview card (Open Graph and Twitter). Absolute URL: LinkedIn, Slack and
+ * npm resolve it outside the page, and relative paths do not survive there.
+ */
+export const OG_IMAGE: { url: string; width: number; height: number; alt: string } = {
+  url: `${SITE_URL}/og/agentkbase-1200x630.png`,
+  width: 1200,
+  height: 630,
+  alt: "Agent KBase · The knowledge base your AI agents read before they speak for you",
+};
+
 /** Exact script body. The CSP hash must match these bytes. */
 export const WEBSITE_JSON_LD =
   '{"@context":"https://schema.org","@type":"WebSite","name":"Agent KBase","alternateName":["agentkbase","AgentKBase"],"url":"https://agentkbase.com","description":"Agent KBase is the knowledge layer for a studio or a small consultancy. Paste your site, correct the draft, and every agent reads the same base."}';
@@ -46,6 +57,7 @@ export function pageMeta(
       siteName: SITE_NAME,
       type: "website",
       locale: locale === "es" ? "es_ES" : "en_US",
+      images: [OG_IMAGE],
     },
   };
 }
