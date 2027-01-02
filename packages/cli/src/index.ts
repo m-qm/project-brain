@@ -490,7 +490,7 @@ program
     }
     console.log(`Claims: ${claims.length} (${dir})\n`);
     for (const c of claims) {
-      const flag = c.status === "confirm" ? "[CONFIRM] " : "";
+      const flag = c.invalidated ? "[INVALIDATED] " : c.status === "confirm" ? "[CONFIRM] " : "";
       console.log(`${c.path}:${c.line}  ${flag}${c.text.slice(0, 100)}`);
       if (c.section) console.log(`  § ${c.section}`);
     }
